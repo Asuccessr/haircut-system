@@ -1,0 +1,29 @@
+server:
+  port: 10010
+
+#spring:
+#  application:
+#    name: hs-gateway
+#  cloud:
+#    gateway:
+#      routes:
+#        - id: user-service
+#          uri: lb://hs-user
+#          predicates:
+#            - Path=/api/user/**
+#          filters:
+#            - StripPrefix=1
+#      discovery:
+#        locator:
+#          enabled: true
+#          lower-case-service-id: true
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: user-service
+          uri: http://localhost:8101
+          predicates:
+            - Path=/api/user/**,/api/merchant/**
+          filters:
+            - StripPrefix=1

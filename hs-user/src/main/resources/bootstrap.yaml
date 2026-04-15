@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: hs-user
+  cloud:
+    nacos:
+      config:
+        server-addr: 192.168.150.102:8848
+        file-extension: yaml
+        namespace: public
+        group: DEFAULT_GROUP
+      discovery:
+        server-addr: 192.168.150.102:8848
+        namespace: public
+        group: DEFAULT_GROUP
