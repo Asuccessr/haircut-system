@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.lin.user.constants.userConstants;
 import com.lin.user.domain.dto.UserLoginDTO;
 import com.lin.user.domain.dto.UserRegistDTO;
+import com.lin.user.domain.po.AuthLoginLog;
 import com.lin.user.domain.po.SysRole;
 import com.lin.user.domain.po.SysUser;
 import com.lin.user.domain.po.SysUserRole;
@@ -12,12 +13,14 @@ import com.lin.user.enums.UserType;
 import com.lin.user.exception.AuthErrorCode;
 import com.lin.user.exception.RegisterErrorCode;
 import com.lin.user.mapper.SysUserMapper;
+import com.lin.user.service.IAuthLoginLogService;
 import com.lin.user.service.ISysRoleService;
 import com.lin.user.service.ISysUserRoleService;
 import com.lin.user.service.ISysUserService;
 import com.lin.user.utils.PasswordEncoderUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,34 +44,37 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> implements ISysUserService {
+    private static final String LOGIN_TYPE_PASSWORD = "PASSWORD";
+
     private final ISysRoleService sysRoleService;
     private final ISysUserRoleService sysUserRoleService;
     private final StringRedisTemplate redisTemplate;
+    private final IAuthLoginLogService authLoginLogService;
 
-    // 注册入口：写入用户账号并绑定默认角色
+    // 注册入口：创建用户后绑定默认 USER 角色
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void registerUser(UserRegistDTO user) {
         doRegister(user);
     }
 
-    // 登录主流程：校验参数、验证账号密码、写入 Redis 会话并返回用户标识
+    // 登录入口：验证身份、写入登录日志并生成 token
     @Override
     public LoginResponse loginUser(UserLoginDTO user) {
         return doLogin(user);
     }
 
-    // 统一处理多种登录标识，避免分支逻辑遗漏
+    // 统一处理用户名、手机号、邮箱三种登录方式
     private LoginResponse doLogin(UserLoginDTO user) {
         String username = normalize(user.getUsername());
         String email = normalize(user.getEmail());
         String phone = normalize(user.getPhone());
         String password = normalize(user.getPasswordHash());
+        //判断那种登录方式
+        String loginAccount = resolveLoginAccount(username, email, phone);
 
-        // 登录标识必须且只能传一个，同时密码不能为空
         validateLoginRequest(username, email, phone, password);
 
-        // 整个登录过程只查一次用户，再统一做密码和状态校验
         SysUser sysUser = findLoginUser(username, email, phone);
         if (sysUser == null || !PasswordEncoderUtil.matches(password, sysUser.getPasswordHash())) {
             throw AuthErrorCode.LOGIN_FAILED.toException();
@@ -77,10 +83,13 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             throw AuthErrorCode.ACCOUNT_DISABLED.toException();
         }
 
+        // 登录日志只记录登录方式，不再把用户名误当作角色名查询
+        recordPasswordLogin(sysUser, loginAccount);
+
         String token = UUID.randomUUID().toString().replace("-", "");
         String key = userConstants.USER_LOGIN_TOKEN + token;
 
-        // Redis 只保存当前鉴权需要的最小字段，避免泄露敏感信息
+        // Redis 只保存当前鉴权需要的最小字段，避免敏感信息进入缓存
         redisTemplate.opsForHash().putAll(key, buildSessionMap(sysUser));
         redisTemplate.expire(key, Duration.ofSeconds(userConstants.USER_LOGIN_TOKEN_EXPIRE));
 
@@ -88,7 +97,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         return new LoginResponse(token, sysUser.getId());
     }
 
-    // 注册流程：校验唯一性后创建用户并绑定默认角色
+    // 注册流程：先创建用户，再绑定默认 USER 角色
     private void doRegister(UserRegistDTO user) {
         String phone = normalize(user.getPhone());
         String email = normalize(user.getEmail());
@@ -112,33 +121,88 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         sysUser.setUsername(user.getUsername());
         sysUser.setPhone(phone);
         sysUser.setEmail(email);
-        // 密码入库前先加密，避免明文存储
         sysUser.setPasswordHash(PasswordEncoderUtil.encode(user.getPasswordHash()));
         sysUser.setNickname(user.getNickname());
         sysUser.setAvatar(user.getAvatar());
         sysUser.setGender(user.getGender());
         sysUser.setStatus(1);
         sysUser.setCreatedAt(LocalDateTime.now());
-        save(sysUser);
 
-        SysRole role = sysRoleService.lambdaQuery()
-                .eq(SysRole::getRoleCode, UserType.USER.getCode())
-                .one();
+        boolean userSaved = save(sysUser);
+        if (!userSaved || sysUser.getId() == null) {
+            throw RegisterErrorCode.USER_CREATE_FAILED.toException();
+        }
 
-        if (role == null) {
-            role = new SysRole();
-            role.setRoleCode(UserType.USER.getCode());
-            role.setRoleName(UserType.USER.getDescription());
-            role.setStatus(1);
-            role.setCreatedAt(LocalDateTime.now());
-            sysRoleService.save(role);
+        // sys_role 只保存角色定义，普通用户共享默认 USER 角色
+        Long roleId = getOrCreateDefaultUserRoleId();
+        if (roleId == null) {
+            throw RegisterErrorCode.DEFAULT_ROLE_INIT_FAILED.toException();
         }
 
         SysUserRole userRole = new SysUserRole();
         userRole.setUserId(sysUser.getId());
-        userRole.setRoleId(role.getId());
+        userRole.setRoleId(roleId);
         userRole.setCreatedAt(LocalDateTime.now());
-        sysUserRoleService.save(userRole);
+
+        try {
+            boolean userRoleSaved = sysUserRoleService.save(userRole);
+            if (!userRoleSaved) {
+                throw RegisterErrorCode.USER_ROLE_BIND_FAILED.toException();
+            }
+        } catch (DuplicateKeyException e) {
+            log.warn("用户角色绑定冲突，userId={}, roleId={}", sysUser.getId(), roleId, e);
+            throw RegisterErrorCode.USER_ROLE_BIND_FAILED.toException();
+        }
+
+        log.info("用户注册成功，userId={}, roleId={}", sysUser.getId(), roleId);
+    }
+
+    // 获取或初始化默认 USER 角色，不为每个用户重复创建角色主数据
+    private Long getOrCreateDefaultUserRoleId() {
+        String defaultRoleCode = UserType.USER.getCode();
+
+        SysRole role = sysRoleService.lambdaQuery()
+                .eq(SysRole::getRoleCode, defaultRoleCode)
+                .one();
+
+        if (role != null) {
+            return role.getId();
+        }
+
+        try {
+            role = new SysRole();
+            role.setRoleCode(defaultRoleCode);
+            role.setRoleName(UserType.USER.getDescription());
+            role.setStatus(1);
+            role.setSort(1);
+            role.setCreatedAt(LocalDateTime.now());
+
+            boolean roleSaved = sysRoleService.save(role);
+            if (!roleSaved || role.getId() == null) {
+                throw RegisterErrorCode.DEFAULT_ROLE_INIT_FAILED.toException();
+            }
+            return role.getId();
+        } catch (DuplicateKeyException e) {
+            log.warn("默认 USER 角色已存在，改为重新查询");
+            role = sysRoleService.lambdaQuery()
+                    .eq(SysRole::getRoleCode, defaultRoleCode)
+                    .one();
+            if (role == null) {
+                throw RegisterErrorCode.DEFAULT_ROLE_INIT_FAILED.toException();
+            }
+            return role.getId();
+        }
+    }
+
+    // 登录日志和角色主表解耦，只记录登录账号和登录方式
+    private void recordPasswordLogin(SysUser sysUser, String loginAccount) {
+        AuthLoginLog authLoginLog = new AuthLoginLog();
+        authLoginLog.setUserId(sysUser.getId());
+        authLoginLog.setLoginAccount(StringUtils.hasText(loginAccount) ? loginAccount : sysUser.getUsername());
+        authLoginLog.setLoginType(LOGIN_TYPE_PASSWORD);
+        authLoginLog.setSuccessFlag(1);
+        authLoginLog.setCreatedAt(LocalDateTime.now());
+        authLoginLogService.save(authLoginLog);
     }
 
     // 登录标识必须且只能传一个，同时密码不能为空
@@ -164,6 +228,17 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             return lambdaQuery().eq(SysUser::getEmail, email).one();
         }
         return lambdaQuery().eq(SysUser::getPhone, phone).one();
+    }
+
+    // 兼容用户名、手机号、邮箱三种登录方式的账号记录
+    private String resolveLoginAccount(String username, String email, String phone) {
+        if (StringUtils.hasText(username)) {
+            return username;
+        }
+        if (StringUtils.hasText(email)) {
+            return email;
+        }
+        return phone;
     }
 
     // Redis 只保存当前鉴权需要的最小字段

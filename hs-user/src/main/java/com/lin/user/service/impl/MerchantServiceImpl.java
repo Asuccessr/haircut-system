@@ -4,10 +4,12 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.lin.user.domain.dto.MerchantRegistDTO;
 import com.lin.user.domain.po.Merchant;
 import com.lin.user.domain.po.SysUser;
+import com.lin.user.domain.po.SysUserRole;
 import com.lin.user.exception.AuthErrorCode;
 import com.lin.user.exception.MerchantErrorCode;
 import com.lin.user.mapper.MerchantMapper;
 import com.lin.user.service.IMerchantService;
+import com.lin.user.service.ISysUserRoleService;
 import com.lin.user.utils.BeanUtils;
 import com.lin.user.utils.UserHolder;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ import java.time.LocalDateTime;
 @Service
 @RequiredArgsConstructor
 public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> implements IMerchantService {
+    private final ISysUserRoleService sysUserRoleService;
 
     @Override
     public void addMerchant(MerchantRegistDTO merchantDTO) {
@@ -44,6 +47,13 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
         merchant.setCreatedAt(LocalDateTime.now());
         merchant.setUpdatedAt(LocalDateTime.now());
         save(merchant);
+
+        //将系统账户绑定的的普通用户改为商户
+        sysUserRoleService.lambdaUpdate()
+                .eq(SysUserRole::getUserId, userId)
+                .set(SysUserRole::getRoleId, 2)
+                .update();
+
     }
 
     @Override
@@ -58,7 +68,7 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
         return merchant;
     }
 
-    // 商家接口统一从登录态获取当前用户，避免越权查询
+    //商家接口统一从登录态获取当前用户，避免越权查询
     private Long requireCurrentUserId() {
         SysUser currentUser = UserHolder.getUser();
         if (currentUser == null || currentUser.getId() == null) {

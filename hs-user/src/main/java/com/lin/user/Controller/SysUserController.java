@@ -6,6 +6,7 @@ import com.lin.user.domain.po.SysUser;
 import com.lin.user.domain.response.ApiResponse;
 import com.lin.user.domain.response.LoginResponse;
 import com.lin.user.service.ISysUserService;
+import com.lin.user.utils.UserHolder;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
@@ -49,7 +50,8 @@ public class SysUserController {
 
     @GetMapping("/info")
     @ApiOperation("获取用户信息")
-    public ApiResponse<SysUser> info(@RequestParam Integer id) {
+    public ApiResponse<SysUser> info() {
+        Long id = UserHolder.getUser().getId();
         SysUser user = userLoginService.getById(id);
         return ApiResponse.success("获取用户信息成功", user);
     }
