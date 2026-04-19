@@ -1,20 +1,10 @@
 package com.lin.user.Controller;
 
-
-import org.springframework.web.bind.annotation.RequestMapping;
-
-import org.springframework.web.bind.annotation.RestController;
-
 /**
- * <p>
- * 刷新令牌表 前端控制器
- * </p>
- *
- * @author 霖
- * @since 2026-04-13
+ * 预留扩展点：当前版本未开放刷新令牌独立接口。
  */
-@RestController
-@RequestMapping("/auth-refresh-token")
-public class AuthRefreshTokenController {
+public final class AuthRefreshTokenController {
 
+    private AuthRefreshTokenController() {
+    }
 }

@@ -21,8 +21,10 @@
     <description>HairCut-System</description>
 
     <modules>
+        <module>hs-common</module>
         <module>hs-user</module>
         <module>hs-gateway</module>
+        <module>hs-catalog</module>
     </modules>
 
     <properties>

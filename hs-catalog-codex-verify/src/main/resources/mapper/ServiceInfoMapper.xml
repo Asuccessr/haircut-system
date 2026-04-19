@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lin.hscatalog.mapper.ServiceInfoMapper">
+
+    <select id="selectPublicServicePage" resultType="com.lin.hscatalog.domain.vo.ServiceListItemVO">
+        select
+            si.id as serviceId,
+            si.merchant_id as merchantId,
+            si.category_id as categoryId,
+            si.service_name as serviceName,
+            si.cover_url as coverUrl,
+            si.price,
+            si.duration,
+            si.support_home_service as supportHomeService,
+            si.sales_count as salesCount
+        from service_info si
+        where si.deleted = 0
+          and si.audit_status = 'APPROVED'
+          and si.publish_status = 'PUBLISHED'
+        <if test="query.keyword != null and query.keyword != ''">
+            and si.service_name like concat('%', #{query.keyword}, '%')
+        </if>
+        <if test="query.categoryId != null">
+            and si.category_id = #{query.categoryId}
+        </if>
+        <if test="query.merchantId != null">
+            and si.merchant_id = #{query.merchantId}
+        </if>
+        <if test="query.supportHomeService != null">
+            and si.support_home_service = #{query.supportHomeService}
+        </if>
+        <choose>
+            <when test="query.sort == 'popular'">
+                order by si.sales_count desc, si.id desc
+            </when>
+            <when test="query.sort == 'price_asc'">
+                order by si.price asc, si.id desc
+            </when>
+            <when test="query.sort == 'price_desc'">
+                order by si.price desc, si.id desc
+            </when>
+            <otherwise>
+                order by si.sales_count desc, si.id desc
+            </otherwise>
+        </choose>
+    </select>
+</mapper>

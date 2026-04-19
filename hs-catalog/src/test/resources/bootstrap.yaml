@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: hs-catalog
+  config:
+    import: ""
+  cloud:
+    nacos:
+      config:
+        enabled: false
+        import-check:
+          enabled: false
+      discovery:
+        enabled: false

@@ -5,18 +5,24 @@ import com.lin.user.domain.dto.UserLoginDTO;
 import com.lin.user.domain.dto.UserRegistDTO;
 import com.lin.user.domain.po.SysUser;
 import com.lin.user.domain.response.LoginResponse;
+import com.lin.user.domain.vo.CurrentUserVO;
 
 /**
- * <p>
- * 系统账号表 服务类
- * </p>
- *
- * @author 雾
- * @since 2026-04-13
+ * 系统账号服务类
  */
 public interface ISysUserService extends IService<SysUser> {
 
     void registerUser(UserRegistDTO authLoginLog);
 
+    void registerAdmin(UserRegistDTO authLoginLog);
+
     LoginResponse loginUser(UserLoginDTO user);
+
+    LoginResponse loginAdmin(UserLoginDTO user);
+
+    CurrentUserVO getCurrentUserInfo();
+
+    Long getMerchantId();
+
+    void updateAvatar(String avatarUrl);
 }

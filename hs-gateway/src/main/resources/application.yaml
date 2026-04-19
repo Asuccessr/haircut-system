@@ -1,29 +1,43 @@
 server:
   port: 10010
 
-#spring:
-#  application:
-#    name: hs-gateway
-#  cloud:
-#    gateway:
-#      routes:
-#        - id: user-service
-#          uri: lb://hs-user
-#          predicates:
-#            - Path=/api/user/**
-#          filters:
-#            - StripPrefix=1
-#      discovery:
-#        locator:
-#          enabled: true
-#          lower-case-service-id: true
 spring:
+  application:
+    name: hs-gateway
   cloud:
     gateway:
       routes:
+        - id: oss-upload-service
+          uri: lb://hs-user
+          predicates:
+            - Path=/api/oss/**
+          filters:
+            - StripPrefix=1
+        - id: admin-catalog-service
+          uri: lb://hs-catalog
+          predicates:
+            - Path=/api/admin/catalogServices,/api/admin/catalogServices/**
+          filters:
+            - StripPrefix=1
+        - id: admin-user-service
+          uri: lb://hs-user
+          predicates:
+            - Path=/api/admin/login,/api/admin/register
+          filters:
+            - StripPrefix=1
+        - id: catalog-service
+          uri: lb://hs-catalog
+          predicates:
+            - Path=/api/catalog/**,/api/merchant/catalog/**
+          filters:
+            - StripPrefix=1
         - id: user-service
-          uri: http://localhost:8101
+          uri: lb://hs-user
           predicates:
             - Path=/api/user/**,/api/merchant/**
           filters:
             - StripPrefix=1
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true

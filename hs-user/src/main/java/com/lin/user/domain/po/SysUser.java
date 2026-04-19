@@ -1,29 +1,26 @@
 package com.lin.user.domain.po;
 
-import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-import java.time.LocalDateTime;
-import java.io.Serializable;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
 /**
- * <p>
  * 系统账号表
- * </p>
- *
- * @author 霖
- * @since 2026-04-13
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
 @Accessors(chain = true)
 @TableName("sys_user")
-@ApiModel(value="SysUser对象", description="系统账号表")
+@ApiModel(value = "SysUser对象", description = "系统账号表")
 public class SysUser implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -41,6 +38,7 @@ public class SysUser implements Serializable {
     @ApiModelProperty(value = "邮箱")
     private String email;
 
+    @JsonIgnore
     @ApiModelProperty(value = "密码哈希")
     private String passwordHash;
 
@@ -65,6 +63,7 @@ public class SysUser implements Serializable {
     @ApiModelProperty(value = "备注")
     private String remark;
 
+    @JsonIgnore
     @ApiModelProperty(value = "逻辑删除 0否 1是")
     private Integer deleted;
 
@@ -73,6 +72,4 @@ public class SysUser implements Serializable {
 
     @ApiModelProperty(value = "更新时间")
     private LocalDateTime updatedAt;
-
-
 }

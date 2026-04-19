@@ -1,14 +1,21 @@
+server:
+  port: 8101
+  tomcat:
+    uri-encoding: UTF-8
 spring:
+  profiles:
+    active: dev
   application:
     name: hs-user
+  config:
+    import:
+      - optional:nacos:share_spring.yaml?refresh=false
+      - optional:nacos:oss-spring.yaml?refresh=false
   cloud:
     nacos:
       config:
         server-addr: 192.168.150.102:8848
         file-extension: yaml
-        namespace: public
-        group: DEFAULT_GROUP
       discovery:
         server-addr: 192.168.150.102:8848
-        namespace: public
-        group: DEFAULT_GROUP
+#        ip: 192.168.150.2

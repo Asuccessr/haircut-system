@@ -4,9 +4,11 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
+/**
+ * 登录与鉴权相关错误码
+ */
 @Getter
 @AllArgsConstructor
-// 登录与鉴权相关的统一错误码
 public enum AuthErrorCode {
 
     LOGIN_IDENTIFIER_REQUIRED(HttpStatus.BAD_REQUEST, 40011, "用户名、手机号、邮箱必须填写一个"),
@@ -20,7 +22,6 @@ public enum AuthErrorCode {
     private final Integer code;
     private final String message;
 
-    // 转成统一的认证异常，便于全局异常处理
     public AuthException toException() {
         return new AuthException(httpStatus, code, message);
     }

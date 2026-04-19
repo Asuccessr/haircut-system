@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -16,38 +17,33 @@ import java.util.List;
 @AllArgsConstructor
 public class CurrentUserVO {
 
-    private Long userId;
+    private Long id;
 
     private String username;
 
-    private String nickname;
-
     private String phone;
+
+    private String email;
+
+    private String nickname;
 
     private String avatar;
 
-    /**
-     * 账号状态：1正常 0禁用
-     */
+    private Integer gender;
+
     private Integer status;
 
-    /**
-     * 角色编码集合
-     */
+    private LocalDateTime createdAt;
+
+    private LocalDateTime lastLoginAt;
+
+    private String lastLoginIp;
+
     private List<String> roleCodes;
 
-    /**
-     * 是否商家
-     */
     private Boolean merchant;
 
-    /**
-     * 商家ID，没有则为空
-     */
     private Long merchantId;
 
-    /**
-     * 商家审核状态
-     */
     private String merchantReviewStatus;
 }

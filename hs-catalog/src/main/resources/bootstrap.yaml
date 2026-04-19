@@ -1,0 +1,21 @@
+server:
+  port: 8102
+  tomcat:
+    uri-encoding: UTF-8
+spring:
+  profiles:
+    active: dev
+  application:
+    name: hs-catalog
+  config:
+    import:
+      - optional:nacos:spring-share-catalog.yaml?refresh=false
+      - optional:nacos:oss-spring.yaml?refresh=false
+  cloud:
+    nacos:
+      config:
+        server-addr: 192.168.150.102:8848
+        file-extension: yaml
+      discovery:
+        server-addr: 192.168.150.102:8848
+#        ip: 192.168.150.2

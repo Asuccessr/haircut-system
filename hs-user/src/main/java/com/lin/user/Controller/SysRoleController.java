@@ -1,20 +1,10 @@
 package com.lin.user.Controller;
 
-
-import org.springframework.web.bind.annotation.RequestMapping;
-
-import org.springframework.web.bind.annotation.RestController;
-
 /**
- * <p>
- * 角色表 前端控制器
- * </p>
- *
- * @author 霖
- * @since 2026-04-13
+ * 预留扩展点：当前版本未开放角色独立接口。
  */
-@RestController
-@RequestMapping("/sys-role")
-public class SysRoleController {
+public final class SysRoleController {
 
+    private SysRoleController() {
+    }
 }

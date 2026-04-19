@@ -18,6 +18,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(loginInterceptor)
                 .addPathPatterns("/**")
                 .excludePathPatterns(
+                        "/admin/login",
+                        "/admin/register",
                         "/user/login",
                         "/user/register",
                         "/error",

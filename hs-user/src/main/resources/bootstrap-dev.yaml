@@ -1,0 +1,25 @@
+#spring:
+#  application:
+#    name: hs-user
+#  cloud:
+#    nacos:
+#      config:
+#        server-addr: ${HS_NACOS_SERVER_ADDR:192.168.150.102:8848}
+#        file-extension: yaml
+#        namespace: ${HS_NACOS_NAMESPACE:public}
+#        group: ${HS_NACOS_GROUP:DEFAULT_GROUP}
+#      discovery:
+#        server-addr: ${HS_NACOS_SERVER_ADDR:192.168.150.102:8848}
+#        namespace: ${HS_NACOS_NAMESPACE:public}
+#        group: ${HS_NACOS_GROUP:DEFAULT_GROUP}
+
+spring:
+  cloud:
+    nacos:
+      server-addr: 192.168.150.102:8848 # nacos注册中心
+      discovery:
+        group: DEFAULT_GROUP
+#        ip: 192.168.150.102
+logging:
+  level:
+    com.lin: debug

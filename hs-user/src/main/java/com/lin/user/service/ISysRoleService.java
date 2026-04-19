@@ -1,16 +1,13 @@
 package com.lin.user.service;
 
-import com.lin.user.domain.po.SysRole;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.lin.user.domain.po.SysRole;
+import com.lin.user.enums.UserType;
 
 /**
- * <p>
- * 角色表 服务类
- * </p>
- *
- * @author 霖
- * @since 2026-04-13
+ * 角色服务类
  */
 public interface ISysRoleService extends IService<SysRole> {
 
+    Long getOrCreateRoleId(UserType userType);
 }

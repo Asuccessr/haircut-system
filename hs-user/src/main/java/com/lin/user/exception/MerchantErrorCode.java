@@ -9,13 +9,15 @@ import org.springframework.http.HttpStatus;
 public enum MerchantErrorCode {
 
     MERCHANT_NOT_FOUND(HttpStatus.NOT_FOUND, 40401, "当前账号下暂无商户信息"),
-    MERCHANT_ALREADY_EXISTS(HttpStatus.CONFLICT, 40911, "当前账号已完成商家入驻");
+    MERCHANT_ALREADY_EXISTS(HttpStatus.CONFLICT, 40911, "当前账号已完成商家入驻"),
+    MERCHANT_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 50031, "商户创建失败"),
+    MERCHANT_ROLE_INIT_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 50032, "商户角色初始化失败"),
+    MERCHANT_ROLE_BIND_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 50033, "商户角色绑定失败");
 
-    private final HttpStatus httpStatus;
-    private final Integer code;
-    private final String message;
+    public final HttpStatus httpStatus;
+    public final Integer code;
+    public final String message;
 
-    // 转成统一业务异常，交给全局异常处理器返回给前端
     public BizException toException() {
         return new BizException(httpStatus, code, message);
     }
