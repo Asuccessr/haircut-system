@@ -25,6 +25,12 @@ spring:
             - Path=/api/admin/login,/api/admin/register
           filters:
             - StripPrefix=1
+        - id: appointment-service
+          uri: lb://hs-appointment
+          predicates:
+            - Path=/api/appointments/**,/api/merchant/schedules/**,/api/merchant/appointments/**,/api/admin/appointments/**
+          filters:
+            - StripPrefix=1
         - id: catalog-service
           uri: lb://hs-catalog
           predicates:

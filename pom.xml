@@ -25,6 +25,7 @@
         <module>hs-user</module>
         <module>hs-gateway</module>
         <module>hs-catalog</module>
+        <module>hs-appointment</module>
     </modules>
 
     <properties>

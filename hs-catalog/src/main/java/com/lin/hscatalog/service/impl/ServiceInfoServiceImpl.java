@@ -15,6 +15,7 @@ import com.lin.hscatalog.domain.po.ServiceInfo;
 import com.lin.hscatalog.domain.po.ServiceMedia;
 import com.lin.hscatalog.domain.po.ServiceTag;
 import com.lin.hscatalog.domain.vo.AdminCatalogServiceListItemVO;
+import com.lin.hscatalog.domain.vo.InternalCatalogServiceVO;
 import com.lin.hscatalog.domain.vo.MerchantServiceListItemVO;
 import com.lin.hscatalog.domain.vo.ServiceDetailVO;
 import com.lin.hscatalog.domain.vo.ServiceListItemVO;
@@ -180,6 +181,25 @@ public class ServiceInfoServiceImpl extends ServiceImpl<ServiceInfoMapper, Servi
                 .salesCount(serviceInfo.getSalesCount())
                 .mediaUrls(mediaUrls)
                 .tags(tags)
+                .auditStatus(serviceInfo.getAuditStatus())
+                .publishStatus(serviceInfo.getPublishStatus())
+                .build();
+    }
+
+    @Override
+    public InternalCatalogServiceVO getAppointmentService(Long serviceId) {
+        ServiceInfo serviceInfo = getById(serviceId);
+        if (serviceInfo == null || DeleteStatus.DELETED.getCode().equals(serviceInfo.getDeleted())) {
+            throw CatalogErrorCode.SERVICE_NOT_FOUND.toException();
+        }
+        // 预约模块只需要服务快照和上下架状态，是否可预约由预约模块统一判断。
+        return InternalCatalogServiceVO.builder()
+                .serviceId(serviceInfo.getId())
+                .merchantId(serviceInfo.getMerchantId())
+                .serviceName(serviceInfo.getServiceName())
+                .price(serviceInfo.getPrice())
+                .duration(serviceInfo.getDuration())
+                .supportHomeService(serviceInfo.getSupportHomeService())
                 .auditStatus(serviceInfo.getAuditStatus())
                 .publishStatus(serviceInfo.getPublishStatus())
                 .build();

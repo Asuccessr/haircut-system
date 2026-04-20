@@ -8,6 +8,7 @@ import com.lin.hscatalog.domain.dto.ServiceQueryDTO;
 import com.lin.hscatalog.domain.dto.ServiceUpdateDTO;
 import com.lin.hscatalog.domain.po.ServiceInfo;
 import com.lin.hscatalog.domain.vo.AdminCatalogServiceListItemVO;
+import com.lin.hscatalog.domain.vo.InternalCatalogServiceVO;
 import com.lin.hscatalog.domain.vo.MerchantServiceListItemVO;
 import com.lin.hscatalog.domain.vo.ServiceDetailVO;
 import com.lin.hscatalog.domain.vo.ServiceListItemVO;
@@ -44,4 +45,6 @@ public interface IServiceInfoService extends IService<ServiceInfo> {
     void approveService(Long serviceId, @Valid AdminServiceAuditRemarkDTO request);
 
     void rejectService(Long serviceId, @Valid AdminServiceAuditRemarkDTO request);
+
+    InternalCatalogServiceVO getAppointmentService(Long serviceId);
 }
