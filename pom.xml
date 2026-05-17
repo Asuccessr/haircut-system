@@ -26,6 +26,10 @@
         <module>hs-gateway</module>
         <module>hs-catalog</module>
         <module>hs-appointment</module>
+        <module>hs-trade</module>
+        <module>hs-review</module>
+        <module>hs-coupon</module>
+
     </modules>
 
     <properties>

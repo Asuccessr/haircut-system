@@ -13,7 +13,11 @@ public class InternalCatalogServiceVO {
 
     private Long merchantId;
 
+    private Long categoryId;
+
     private String serviceName;
+
+    private String coverUrl;
 
     private BigDecimal price;
 

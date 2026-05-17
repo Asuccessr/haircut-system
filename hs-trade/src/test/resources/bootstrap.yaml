@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: hs-trade
+  cloud:
+    nacos:
+      config:
+        enabled: false
+      discovery:
+        enabled: false

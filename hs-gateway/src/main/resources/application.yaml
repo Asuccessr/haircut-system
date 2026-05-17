@@ -31,6 +31,24 @@ spring:
             - Path=/api/appointments/**,/api/merchant/schedules/**,/api/merchant/appointments/**,/api/admin/appointments/**
           filters:
             - StripPrefix=1
+        - id: coupon-service
+          uri: lb://hs-coupon
+          predicates:
+            - Path=/api/coupons/**,/api/admin/coupons/**,/api/merchant/coupons/**
+          filters:
+            - StripPrefix=1
+        - id: trade-service
+          uri: lb://hs-trade
+          predicates:
+            - Path=/api/orders/**,/api/payments/**,/api/merchant/orders/**,/api/admin/orders/**
+          filters:
+            - StripPrefix=1
+        - id: review-service
+          uri: lb://hs-review
+          predicates:
+            - Path=/api/reviews/**,/api/services/*/reviews,/api/services/*/review-stat,/api/merchant/*/reviews,/api/merchant/*/review-stat,/api/merchant/reviews,/api/merchant/reviews/**,/api/admin/reviews,/api/admin/reviews/**
+          filters:
+            - StripPrefix=1
         - id: catalog-service
           uri: lb://hs-catalog
           predicates:

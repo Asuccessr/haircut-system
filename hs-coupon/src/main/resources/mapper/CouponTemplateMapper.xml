@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lin.coupon.mapper.CouponTemplateMapper">
+
+    <update id="incrementIssuedStock">
+        update coupon_template
+        set issued_stock = issued_stock + 1,
+            updated_at = now()
+        where id = #{templateId}
+          and deleted = 0
+          and (total_stock = -1 or issued_stock &lt; total_stock)
+    </update>
+
+    <update id="incrementUsedStock">
+        update coupon_template
+        set used_stock = used_stock + 1,
+            updated_at = now()
+        where id = #{templateId}
+          and deleted = 0
+    </update>
+</mapper>

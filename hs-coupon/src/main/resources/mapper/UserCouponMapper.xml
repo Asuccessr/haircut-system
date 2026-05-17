@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lin.coupon.mapper.UserCouponMapper">
+
+    <select id="countReceivedByUser" resultType="java.lang.Integer">
+        select count(1)
+        from user_coupon
+        where user_id = #{userId}
+          and template_id = #{templateId}
+    </select>
+
+    <select id="selectNeedExpireByUser" resultType="com.lin.coupon.domain.po.UserCoupon">
+        select *
+        from user_coupon
+        where user_id = #{userId}
+          and status in (0, 1)
+          and valid_end_time is not null
+          and valid_end_time &lt; #{now}
+    </select>
+
+    <select id="selectNeedExpireById" resultType="com.lin.coupon.domain.po.UserCoupon">
+        select *
+        from user_coupon
+        where id = #{userCouponId}
+          and status in (0, 1)
+          and valid_end_time is not null
+          and valid_end_time &lt; #{now}
+        limit 1
+    </select>
+
+    <update id="expireCoupon">
+        update user_coupon
+        set status = 3,
+            expired_at = #{now},
+            updated_at = #{now},
+            version = version + 1
+        where id = #{userCouponId}
+          and version = #{version}
+          and status in (0, 1)
+          and valid_end_time is not null
+          and valid_end_time &lt; #{now}
+    </update>
+
+    <select id="selectApplicableCoupons" resultType="com.lin.coupon.domain.po.UserCoupon">
+        select *
+        from user_coupon
+        where user_id = #{userId}
+          and merchant_id in (0, #{merchantId})
+          and status = 0
+          and (valid_start_time is null or valid_start_time &lt;= #{now})
+          and (valid_end_time is null or valid_end_time &gt;= #{now})
+        order by valid_end_time asc, id asc
+    </select>
+
+    <select id="selectByOrderNo" resultType="com.lin.coupon.domain.po.UserCoupon">
+        select *
+        from user_coupon
+        where order_no = #{orderNo}
+        limit 1
+    </select>
+
+    <update id="lockCoupon">
+        update user_coupon
+        set status = 1,
+            order_no = #{orderNo},
+            locked_at = #{now},
+            updated_at = #{now},
+            version = version + 1
+        where id = #{userCouponId}
+          and version = #{version}
+          and status = 0
+          and (valid_start_time is null or valid_start_time &lt;= #{now})
+          and (valid_end_time is null or valid_end_time &gt;= #{now})
+    </update>
+
+    <update id="consumeCoupon">
+        update user_coupon
+        set status = 2,
+            used_at = #{now},
+            updated_at = #{now},
+            version = version + 1
+        where id = #{userCouponId}
+          and version = #{version}
+          and status = 1
+          and order_no = #{orderNo}
+    </update>
+
+    <update id="rollbackCoupon">
+        update user_coupon
+        set status = 0,
+            order_no = null,
+            locked_at = null,
+            updated_at = #{now},
+            version = version + 1
+        where id = #{userCouponId}
+          and version = #{version}
+          and status = 1
+          and order_no = #{orderNo}
+    </update>
+</mapper>

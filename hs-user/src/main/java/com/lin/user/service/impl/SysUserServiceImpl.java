@@ -13,6 +13,7 @@ import com.lin.user.domain.po.SysUser;
 import com.lin.user.domain.po.SysUserRole;
 import com.lin.user.domain.response.LoginResponse;
 import com.lin.user.domain.vo.CurrentUserVO;
+import com.lin.user.domain.vo.UserSimpleVO;
 import com.lin.user.enums.UserType;
 import com.lin.user.exception.AuthErrorCode;
 import com.lin.user.exception.AuthException;
@@ -146,6 +147,20 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         if (!updateById(updateUser)) {
             throw new BizException(HttpStatus.INTERNAL_SERVER_ERROR, 50051, "头像更新失败，请稍后重试");
         }
+    }
+
+    @Override
+    public UserSimpleVO getUserSimple(Long userId) {
+        SysUser user = getById(userId);
+        if (user == null) {
+            throw AuthErrorCode.TOKEN_INVALID.toException();
+        }
+        // 内部展示快照只返回昵称和头像，不暴露手机号、邮箱等敏感字段。
+        return UserSimpleVO.builder()
+                .userId(user.getId())
+                .nickname(user.getNickname())
+                .avatar(user.getAvatar())
+                .build();
     }
 
     private LoginResponse doLogin(UserLoginDTO user, UserType requiredRole) {

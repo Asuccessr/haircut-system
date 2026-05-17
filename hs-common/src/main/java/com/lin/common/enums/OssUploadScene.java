@@ -12,7 +12,8 @@ public enum OssUploadScene {
     USER_AVATAR("user/avatar", 2 * 1024 * 1024L),
     MERCHANT_LOGO("merchant/logo", 5 * 1024 * 1024L),
     SERVICE_COVER("catalog/service", 10 * 1024 * 1024L),
-    SERVICE_MEDIA("catalog/service", 10 * 1024 * 1024L);
+    SERVICE_MEDIA("catalog/service", 10 * 1024 * 1024L),
+    REVIEW_MEDIA("review/media", 10 * 1024 * 1024L);
 
     private final String baseDir;
     private final long maxSize;
