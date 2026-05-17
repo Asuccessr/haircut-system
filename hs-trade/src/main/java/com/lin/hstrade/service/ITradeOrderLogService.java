@@ -1,7 +1,10 @@
 package com.lin.hstrade.service;
 
-import com.lin.hstrade.domain.po.TradeOrderLog;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.lin.hstrade.domain.po.TradeOrder;
+import com.lin.hstrade.domain.po.TradeOrderLog;
+import com.lin.hstrade.enums.OperatorType;
+import com.lin.hstrade.enums.OrderAction;
 
 /**
  * <p>
@@ -13,4 +16,6 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface ITradeOrderLogService extends IService<TradeOrderLog> {
 
+    void record(TradeOrder order, Long operatorId, OperatorType operatorType, OrderAction action,
+                String beforeStatus, String afterStatus, String remark);
 }

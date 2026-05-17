@@ -1,7 +1,11 @@
 package com.lin.hstrade.service;
 
-import com.lin.hstrade.domain.po.TradeRefundRecord;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.lin.hstrade.domain.po.TradeOrder;
+import com.lin.hstrade.domain.po.TradeRefundRecord;
+import com.lin.hstrade.enums.OperatorType;
+
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -13,4 +17,10 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface ITradeRefundRecordService extends IService<TradeRefundRecord> {
 
+    TradeRefundRecord findLatestProcessingByOrderId(Long orderId);
+
+    TradeRefundRecord createProcessingRefund(TradeOrder order, String reason, OperatorType applyBy,
+                                             String refundNo, LocalDateTime now);
+
+    TradeRefundRecord approveRefund(TradeRefundRecord refund, LocalDateTime now);
 }
