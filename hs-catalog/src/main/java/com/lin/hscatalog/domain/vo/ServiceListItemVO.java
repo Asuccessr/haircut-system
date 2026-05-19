@@ -21,6 +21,8 @@ public class ServiceListItemVO {
 
     private Long merchantId;
 
+    private String merchantName;
+
     private Long categoryId;
 
     private String serviceName;

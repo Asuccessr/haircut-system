@@ -63,6 +63,9 @@ public class CouponTemplate implements Serializable {
     @ApiModelProperty(value = "每人限领数量，V1建议固定1")
     private Integer receiveLimitPerUser;
 
+    @ApiModelProperty(value = "发放模式 NORMAL普通发放 SECKILL秒杀发放")
+    private String issueMode;
+
     @ApiModelProperty(value = "有效期类型 1固定时间范围 2领取后固定天数")
     private Integer validType;
 

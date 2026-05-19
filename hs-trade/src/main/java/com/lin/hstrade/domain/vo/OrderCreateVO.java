@@ -7,7 +7,11 @@ import lombok.Data;
 @Builder
 public class OrderCreateVO {
 
+    private Boolean accepted;
     private Long orderId;
     private String orderNo;
     private String status;
+    private String requestId;
+    private String requestStatus;
+    private String message;
 }

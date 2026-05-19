@@ -7,6 +7,13 @@ spring:
     active: dev
   application:
     name: hs-coupon
+  rabbitmq:
+    host: 192.168.150.102
+    port: 5672
+    username: admin
+    password: 123456
+    virtual-host: /
+    connection-timeout: 15000
   config:
     import:
       - optional:nacos:spring-share-coupon.yaml?refresh=false

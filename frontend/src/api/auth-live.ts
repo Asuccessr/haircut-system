@@ -1,0 +1,61 @@
+/*
+import { apiClient } from './client'
+import { ApiRequestError } from './errors'
+
+import type { LoginRequest, LoginResult, RegisterRequest } from '@/types/auth'
+
+interface ApiResponse<T> {
+  code: number
+  message: string
+  data: T
+}
+*/
+export {}
+
+/*
+type LoginPayloadData = string | { token: string; userId?: number | string } | null
+
+function ensureSuccess<T>(payload: ApiResponse<T>, fallbackMessage: string, status?: number) {
+  if (!payload || payload.code !== 200) {
+    throw new ApiRequestError(payload?.message || fallbackMessage, {
+      status,
+      code: payload?.code,
+    })
+  }
+
+  return payload
+}
+
+async function registerUserLegacy(payload: RegisterRequest) {
+  const response = await apiClient.post<ApiResponse<null>>('/user/register', payload)
+  ensureSuccess(response.data, '注册失败，请稍后重试。', response.status)
+}
+
+async function loginUserLegacy(payload: LoginRequest): Promise<LoginResult> {
+  const response = await apiClient.post<ApiResponse<LoginPayloadData>>('/user/login', payload)
+  const data = ensureSuccess(response.data, '登录失败，请稍后重试。', response.status)
+
+  const payloadData = data.data
+  const token = typeof payloadData === 'string' ? payloadData : payloadData?.token
+  const userIdRaw = typeof payloadData === 'string' ? undefined : payloadData?.userId
+  const userId =
+    typeof userIdRaw === 'number'
+      ? userIdRaw
+      : Number.isNaN(Number(userIdRaw))
+        ? undefined
+        : Number(userIdRaw)
+
+  if (!token) {
+    throw new ApiRequestError(data.message || '登录失败，服务端未返回有效 token。', {
+      status: response.status,
+      code: data.code,
+    })
+  }
+
+  return {
+    token,
+    userId,
+    message: data.message || '登录成功',
+  }
+}
+*/

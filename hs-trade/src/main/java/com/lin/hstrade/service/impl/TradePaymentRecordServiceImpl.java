@@ -98,4 +98,15 @@ public class TradePaymentRecordServiceImpl extends ServiceImpl<TradePaymentRecor
                 .set(TradePaymentRecord::getUpdatedAt, now)
                 .update();
     }
+
+    @Override
+    public void closeActiveRecords(Long orderId, String reason, LocalDateTime now) {
+        lambdaUpdate()
+                .eq(TradePaymentRecord::getOrderId, orderId)
+                .in(TradePaymentRecord::getPayStatus, List.of(PaymentStatus.UNPAID.name(), PaymentStatus.PAYING.name()))
+                .set(TradePaymentRecord::getPayStatus, PaymentStatus.CLOSED.name())
+                .set(TradePaymentRecord::getFailReason, reason)
+                .set(TradePaymentRecord::getUpdatedAt, now)
+                .update();
+    }
 }

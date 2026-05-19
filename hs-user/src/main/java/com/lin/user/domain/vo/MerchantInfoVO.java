@@ -38,6 +38,8 @@ public class MerchantInfoVO {
 
     private Integer merchantStatus;
 
+    private Boolean allowPlatformCoupons;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

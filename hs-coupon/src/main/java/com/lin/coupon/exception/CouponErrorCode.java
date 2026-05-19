@@ -15,6 +15,7 @@ public enum CouponErrorCode {
     USER_COUPON_NOT_FOUND(HttpStatus.NOT_FOUND, 40402, "用户优惠券不存在"),
     USER_COUPON_FORBIDDEN(HttpStatus.FORBIDDEN, 40303, "无权操作该用户优惠券"),
     USER_COUPON_STATUS_CONFLICT(HttpStatus.CONFLICT, 40904, "当前优惠券状态不允许该操作"),
+    CLAIM_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, 40403, "领券请求不存在或已过期"),
     COUPON_NOT_APPLICABLE(HttpStatus.BAD_REQUEST, 40002, "当前优惠券不可用于该订单"),
     REMOTE_SERVICE_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, 50001, "远程服务调用失败，请稍后重试"),
     SAVE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 50002, "优惠券数据保存失败，请稍后重试");

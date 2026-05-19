@@ -27,6 +27,8 @@ create table trade_order (
     updated_at timestamp
 );
 
+create unique index uk_trade_order_appointment_id on trade_order(appointment_id);
+
 create table trade_order_item (
     id bigint auto_increment primary key,
     order_id bigint not null,

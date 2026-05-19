@@ -3,7 +3,9 @@ package com.lin.hscatalog.service.impl;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.lin.common.service.OssService;
+import com.lin.hscatalog.client.InternalMerchantClient;
 import com.lin.hscatalog.client.UserClient;
+import com.lin.hscatalog.client.dto.MerchantSimpleDTO;
 import com.lin.hscatalog.client.dto.UserCurrentInfoDTO;
 import com.lin.hscatalog.domain.dto.AdminCatalogServiceQueryDTO;
 import com.lin.hscatalog.domain.dto.AdminServiceAuditRemarkDTO;
@@ -60,6 +62,7 @@ public class ServiceInfoServiceImpl extends ServiceImpl<ServiceInfoMapper, Servi
     private static final String ROLE_ADMIN = "ADMIN";
 
     private final UserClient userClient;
+    private final InternalMerchantClient internalMerchantClient;
     private final IServiceTagService tagService;
     private final IServiceCategoryService categoryService;
     private final IServiceMediaService mediaService;
@@ -144,7 +147,13 @@ public class ServiceInfoServiceImpl extends ServiceImpl<ServiceInfoMapper, Servi
         Map<Long, List<String>> tagsMap = getTagsMap(servicePage.getRecords().stream()
                 .map(ServiceListItemVO::getServiceId)
                 .collect(Collectors.toList()));
-        servicePage.getRecords().forEach(item -> item.setTags(tagsMap.getOrDefault(item.getServiceId(), Collections.emptyList())));
+        Map<Long, String> merchantNameMap = getMerchantNameMap(servicePage.getRecords().stream()
+                .map(ServiceListItemVO::getMerchantId)
+                .collect(Collectors.toList()));
+        servicePage.getRecords().forEach(item -> {
+            item.setTags(tagsMap.getOrDefault(item.getServiceId(), Collections.emptyList()));
+            item.setMerchantName(merchantNameMap.get(item.getMerchantId()));
+        });
         return PageResult.of(servicePage);
     }
 
@@ -162,6 +171,7 @@ public class ServiceInfoServiceImpl extends ServiceImpl<ServiceInfoMapper, Servi
         String categoryName = Optional.ofNullable(categoryService.getById(serviceInfo.getCategoryId()))
                 .map(ServiceCategory::getName)
                 .orElse("未知分类");
+        String merchantName = getMerchantNameMap(List.of(serviceInfo.getMerchantId())).get(serviceInfo.getMerchantId());
 
         // 图片和标签允许为空，不作为异常处理。
         List<String> mediaUrls = getMediaUrls(serviceId);
@@ -170,6 +180,7 @@ public class ServiceInfoServiceImpl extends ServiceImpl<ServiceInfoMapper, Servi
         return ServiceDetailVO.builder()
                 .serviceId(serviceInfo.getId())
                 .merchantId(serviceInfo.getMerchantId())
+                .merchantName(merchantName)
                 .categoryId(serviceInfo.getCategoryId())
                 .categoryName(categoryName)
                 .serviceName(serviceInfo.getServiceName())
@@ -543,6 +554,29 @@ public class ServiceInfoServiceImpl extends ServiceImpl<ServiceInfoMapper, Servi
                 .collect(Collectors.groupingBy(
                         ServiceTag::getServiceId,
                         Collectors.mapping(ServiceTag::getTagName, Collectors.toList())
+                ));
+    }
+
+    private Map<Long, String> getMerchantNameMap(List<Long> merchantIds) {
+        List<Long> normalizedIds = merchantIds == null ? Collections.emptyList() : merchantIds.stream()
+                .filter(id -> id != null)
+                .distinct()
+                .collect(Collectors.toList());
+        if (normalizedIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        ApiResponse<List<MerchantSimpleDTO>> response = internalMerchantClient.listMerchantSimple(normalizedIds);
+        if (response == null || CollectionUtils.isEmpty(response.getData())) {
+            return Collections.emptyMap();
+        }
+
+        return response.getData().stream()
+                .filter(item -> item.getMerchantId() != null && StringUtils.hasText(item.getShopName()))
+                .collect(Collectors.toMap(
+                        MerchantSimpleDTO::getMerchantId,
+                        item -> item.getShopName().trim(),
+                        (left, right) -> left
                 ));
     }
 

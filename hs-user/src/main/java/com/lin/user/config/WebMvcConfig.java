@@ -22,6 +22,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/admin/register",
                         "/user/login",
                         "/user/register",
+                        "/internal/merchants/**",
                         "/internal/users/**",
                         "/error",
                         "/swagger-ui/**",

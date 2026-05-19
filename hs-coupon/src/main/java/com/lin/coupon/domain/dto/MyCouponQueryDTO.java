@@ -11,6 +11,9 @@ public class MyCouponQueryDTO {
     @Max(value = 2, message = "状态值不合法")
     private Integer status;
 
+    @Min(value = 1, message = "商家ID至少为1")
+    private Long merchantId;
+
     @Min(value = 1, message = "页码至少为1")
     private Integer pageNum = 1;
 

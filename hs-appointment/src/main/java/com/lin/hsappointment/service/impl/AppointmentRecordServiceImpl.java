@@ -4,7 +4,9 @@ import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.lin.hsappointment.client.CatalogClient;
+import com.lin.hsappointment.client.TradeClient;
 import com.lin.hsappointment.client.dto.CatalogServiceDTO;
+import com.lin.hsappointment.client.dto.TradeAppointmentOrderDTO;
 import com.lin.hsappointment.client.dto.UserCurrentInfoDTO;
 import com.lin.hsappointment.domain.dto.AdminAppointmentQueryDTO;
 import com.lin.hsappointment.domain.dto.AppointmentCancelDTO;
@@ -52,8 +54,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -68,6 +72,7 @@ public class AppointmentRecordServiceImpl extends ServiceImpl<AppointmentRecordM
     private static final long LOCK_SECONDS = 8L;
 
     private final CatalogClient catalogClient;
+    private final TradeClient tradeClient;
     private final AppointmentAuthService authService;
     private final StringRedisTemplate stringRedisTemplate;
     private final IMerchantScheduleRuleService scheduleRuleService;
@@ -147,7 +152,12 @@ public class AppointmentRecordServiceImpl extends ServiceImpl<AppointmentRecordM
                 .le(queryDTO.getEndDate() != null, AppointmentRecord::getAppointmentDate, queryDTO.getEndDate())
                 .orderByDesc(AppointmentRecord::getStartTime)
                 .page(new Page<>(normalizePage(queryDTO.getPageNum()), normalizePageSize(queryDTO.getPageSize())));
-        return PageResult.of(page, page.getRecords().stream().map(this::toListItemVO).collect(Collectors.toList()));
+        Map<Long, TradeAppointmentOrderDTO> tradeOrderMap = listTradeOrdersByAppointmentIds(page.getRecords().stream()
+                .map(AppointmentRecord::getId)
+                .collect(Collectors.toList()));
+        return PageResult.of(page, page.getRecords().stream()
+                .map(record -> toListItemVO(record, tradeOrderMap.get(record.getId())))
+                .collect(Collectors.toList()));
     }
 
     @Override
@@ -449,6 +459,17 @@ public class AppointmentRecordServiceImpl extends ServiceImpl<AppointmentRecordM
         return service;
     }
 
+    private Map<Long, TradeAppointmentOrderDTO> listTradeOrdersByAppointmentIds(List<Long> appointmentIds) {
+        if (appointmentIds == null || appointmentIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        ApiResponse<Map<Long, TradeAppointmentOrderDTO>> response = tradeClient.listOrdersByAppointmentIds(appointmentIds);
+        if (response == null || response.getData() == null) {
+            throw AppointmentErrorCode.REMOTE_SERVICE_ERROR.toException();
+        }
+        return response.getData();
+    }
+
     private void validateHomeService(AppointmentCreateDTO request, CatalogServiceDTO service) {
         Integer homeFlag = normalizeHomeFlag(request.getIsHomeService());
         if (homeFlag == 0) {
@@ -537,12 +558,15 @@ public class AppointmentRecordServiceImpl extends ServiceImpl<AppointmentRecordM
         return StringUtils.hasText(value) ? value.trim() : null;
     }
 
-    private AppointmentListItemVO toListItemVO(AppointmentRecord record) {
+    private AppointmentListItemVO toListItemVO(AppointmentRecord record, TradeAppointmentOrderDTO tradeOrder) {
         return AppointmentListItemVO.builder()
                 .appointmentId(record.getId())
                 .appointmentNo(record.getAppointmentNo())
                 .merchantId(record.getMerchantId())
                 .serviceId(record.getServiceId())
+                .tradeOrderId(tradeOrder == null ? null : tradeOrder.getOrderId())
+                .tradeOrderNo(tradeOrder == null ? null : tradeOrder.getOrderNo())
+                .tradeOrderStatus(tradeOrder == null ? null : tradeOrder.getStatus())
                 .startTime(record.getStartTime())
                 .endTime(record.getEndTime())
                 .duration(record.getDuration())

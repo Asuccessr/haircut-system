@@ -6,6 +6,7 @@ package com.lin.hstrade.enums;
 public enum OrderAction {
     CREATE,
     PAY,
+    CLOSE,
     CONFIRM,
     SERVE,
     COMPLETE,

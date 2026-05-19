@@ -16,6 +16,7 @@ public class CouponCalculationVO {
     private BigDecimal thresholdAmount;
     private BigDecimal discountAmount;
     private BigDecimal actualPayAmount;
+    private String issueMode;
     private LocalDateTime validStartTime;
     private LocalDateTime validEndTime;
 }

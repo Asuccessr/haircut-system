@@ -14,6 +14,7 @@ public class CouponCalculationDTO {
     private BigDecimal thresholdAmount;
     private BigDecimal discountAmount;
     private BigDecimal actualPayAmount;
+    private String issueMode;
     private LocalDateTime validStartTime;
     private LocalDateTime validEndTime;
 }

@@ -6,6 +6,7 @@ import com.lin.coupon.domain.dto.CouponTemplateQueryDTO;
 import com.lin.coupon.domain.vo.AvailableCouponTemplateVO;
 import com.lin.coupon.domain.vo.CouponTemplateListItemVO;
 import com.lin.coupon.domain.po.CouponTemplate;
+import com.lin.coupon.enums.CouponIssueMode;
 import com.lin.coupon.enums.CouponTemplateStatus;
 import com.lin.coupon.enums.CouponType;
 import com.lin.coupon.enums.CouponValidType;
@@ -13,8 +14,10 @@ import com.lin.coupon.exception.CouponErrorCode;
 import com.lin.coupon.mapper.CouponTemplateMapper;
 import com.lin.coupon.mapper.UserCouponMapper;
 import com.lin.coupon.response.PageResult;
+import com.lin.coupon.service.CouponClaimAsyncService;
 import com.lin.coupon.service.CouponAuthService;
 import com.lin.coupon.service.ICouponTemplateService;
+import com.lin.coupon.service.MerchantCouponPolicyService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -46,6 +49,8 @@ public class CouponTemplateServiceImpl extends ServiceImpl<CouponTemplateMapper,
 
     private final CouponAuthService authService;
     private final UserCouponMapper userCouponMapper;
+    private final CouponClaimAsyncService couponClaimAsyncService;
+    private final MerchantCouponPolicyService merchantCouponPolicyService;
 
     /**
      * 管理员创建优惠券模板（可代商家创建或创建平台券）
@@ -71,6 +76,7 @@ public class CouponTemplateServiceImpl extends ServiceImpl<CouponTemplateMapper,
     public Long createTemplateByMerchant(CouponTemplateCreateDTO request) {
         Long merchantId = authService.requireCurrentMerchantId();
         Long operatorId = authService.requireCurrentUserId();
+        validateMerchantIssueMode(request);
         CouponTemplate template = buildTemplate(request, merchantId, operatorId);
         if (!save(template)) {
             throw CouponErrorCode.SAVE_FAILED.toException();
@@ -156,6 +162,9 @@ public class CouponTemplateServiceImpl extends ServiceImpl<CouponTemplateMapper,
         Long merchantId = authService.requireCurrentMerchantId();
         Long operatorId = authService.requireCurrentUserId();
         CouponTemplate template = requireMerchantTemplate(templateId, merchantId);
+        if (parseIssueMode(template.getIssueMode()) == CouponIssueMode.SECKILL) {
+            throw CouponErrorCode.TEMPLATE_STATUS_CONFLICT.toException("商户不能发布秒杀券，请由平台管理员统一发放");
+        }
         publishTemplate(template, operatorId);
     }
 
@@ -179,11 +188,15 @@ public class CouponTemplateServiceImpl extends ServiceImpl<CouponTemplateMapper,
     public List<AvailableCouponTemplateVO> queryAvailableTemplates(Long merchantId) {
         Long userId = authService.tryGetCurrentUserId();
         LocalDateTime now = LocalDateTime.now();
+        boolean allowPlatformCoupons = merchantCouponPolicyService.allowPlatformCoupons(merchantId);
         return lambdaQuery()
                 .eq(CouponTemplate::getDeleted, NOT_DELETED)
-                .and(wrapper -> wrapper.eq(CouponTemplate::getMerchantId, merchantId)
-                        .or()
-                        .eq(CouponTemplate::getMerchantId, PLATFORM_MERCHANT_ID))
+                .and(wrapper -> {
+                    wrapper.eq(CouponTemplate::getMerchantId, merchantId);
+                    if (allowPlatformCoupons && !Objects.equals(merchantId, PLATFORM_MERCHANT_ID)) {
+                        wrapper.or().eq(CouponTemplate::getMerchantId, PLATFORM_MERCHANT_ID);
+                    }
+                })
                 .orderByAsc(CouponTemplate::getIssueEndTime)
                 .orderByDesc(CouponTemplate::getCreatedAt)
                 .list()
@@ -215,6 +228,7 @@ public class CouponTemplateServiceImpl extends ServiceImpl<CouponTemplateMapper,
                 .setIssuedStock(0)
                 .setUsedStock(0)
                 .setReceiveLimitPerUser(request.getReceiveLimitPerUser() == null ? 1 : request.getReceiveLimitPerUser())
+                .setIssueMode(parseIssueMode(request.getIssueMode()).name())
                 .setValidType(request.getValidType())
                 .setStartTime(request.getStartTime())
                 .setEndTime(request.getEndTime())
@@ -227,6 +241,15 @@ public class CouponTemplateServiceImpl extends ServiceImpl<CouponTemplateMapper,
                 .setUpdatedBy(operatorId)
                 .setCreatedAt(now)
                 .setUpdatedAt(now);
+    }
+
+    /**
+     * 秒杀券由平台统一管理，商家创建入口只允许普通券。
+     */
+    private void validateMerchantIssueMode(CouponTemplateCreateDTO request) {
+        if (parseIssueMode(request == null ? null : request.getIssueMode()) == CouponIssueMode.SECKILL) {
+            throw CouponErrorCode.TEMPLATE_INVALID.toException("商户暂不支持创建秒杀券，请联系平台管理员发放");
+        }
     }
 
     /**
@@ -302,6 +325,12 @@ public class CouponTemplateServiceImpl extends ServiceImpl<CouponTemplateMapper,
         if (!updateById(template)) {
             throw CouponErrorCode.SAVE_FAILED.toException();
         }
+        // 秒杀券发布后立即预热库存，避免首个请求回源数据库。
+        if (parseIssueMode(template.getIssueMode()) == CouponIssueMode.SECKILL) {
+            couponClaimAsyncService.preheatTemplate(template);
+        } else {
+            couponClaimAsyncService.clearTemplateCache(template.getId());
+        }
     }
 
     /**
@@ -318,6 +347,7 @@ public class CouponTemplateServiceImpl extends ServiceImpl<CouponTemplateMapper,
         if (!updateById(template)) {
             throw CouponErrorCode.SAVE_FAILED.toException();
         }
+        couponClaimAsyncService.clearTemplateCache(template.getId());
     }
 
     /**
@@ -359,6 +389,7 @@ public class CouponTemplateServiceImpl extends ServiceImpl<CouponTemplateMapper,
                 .usedStock(template.getUsedStock())
                 .remainingStock(calculateRemainingStock(template))
                 .receiveLimitPerUser(template.getReceiveLimitPerUser())
+                .issueMode(parseIssueMode(template.getIssueMode()).name())
                 .validType(template.getValidType())
                 .startTime(template.getStartTime())
                 .endTime(template.getEndTime())
@@ -388,6 +419,7 @@ public class CouponTemplateServiceImpl extends ServiceImpl<CouponTemplateMapper,
                 .totalStock(template.getTotalStock())
                 .remainingStock(calculateRemainingStock(template))
                 .receiveLimitPerUser(limit)
+                .issueMode(parseIssueMode(template.getIssueMode()).name())
                 .validType(template.getValidType())
                 .startTime(template.getStartTime())
                 .endTime(template.getEndTime())
@@ -487,6 +519,17 @@ public class CouponTemplateServiceImpl extends ServiceImpl<CouponTemplateMapper,
             return CouponValidType.of(code);
         } catch (IllegalArgumentException exception) {
             throw CouponErrorCode.TEMPLATE_INVALID.toException("有效期类型不合法");
+        }
+    }
+
+    /**
+     * 发放模式默认 NORMAL，兼容旧表和旧请求。
+     */
+    private CouponIssueMode parseIssueMode(String code) {
+        try {
+            return CouponIssueMode.of(code);
+        } catch (IllegalArgumentException exception) {
+            throw CouponErrorCode.TEMPLATE_INVALID.toException("发放模式不合法");
         }
     }
 

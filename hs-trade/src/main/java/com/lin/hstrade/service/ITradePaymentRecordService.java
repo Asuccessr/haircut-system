@@ -29,4 +29,6 @@ public interface ITradePaymentRecordService extends IService<TradePaymentRecord>
     void markCallbackSuccess(TradePaymentRecord payment, String thirdPartyTradeNo, String notifyContent, LocalDateTime now);
 
     void markRefundedSuccessRecords(Long orderId, LocalDateTime now);
+
+    void closeActiveRecords(Long orderId, String reason, LocalDateTime now);
 }

@@ -13,6 +13,7 @@ public enum TradeErrorCode {
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, 40401, "订单不存在"),
     PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND, 40402, "支付记录不存在"),
     REFUND_NOT_FOUND(HttpStatus.NOT_FOUND, 40403, "退款记录不存在"),
+    CREATE_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, 40404, "建单请求不存在或已过期"),
     ORDER_ALREADY_EXISTS(HttpStatus.CONFLICT, 40901, "该预约已创建订单，请勿重复提交"),
     ORDER_STATUS_CONFLICT(HttpStatus.CONFLICT, 40902, "当前订单状态不允许该操作"),
     PAYMENT_STATUS_CONFLICT(HttpStatus.CONFLICT, 40903, "当前支付状态不允许该操作"),
@@ -32,6 +33,10 @@ public enum TradeErrorCode {
     }
 
     public TradeBizException toException() {
+        return new TradeBizException(httpStatus, code, message);
+    }
+
+    public TradeBizException toException(String message) {
         return new TradeBizException(httpStatus, code, message);
     }
 }

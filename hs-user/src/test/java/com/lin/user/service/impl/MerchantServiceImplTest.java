@@ -5,6 +5,9 @@ import com.lin.user.domain.dto.MerchantRegistDTO;
 import com.lin.user.domain.po.Merchant;
 import com.lin.user.domain.po.SysUser;
 import com.lin.user.domain.po.SysUserRole;
+import com.lin.user.domain.vo.InternalMerchantPlatformCouponPreferenceVO;
+import com.lin.user.domain.vo.MerchantPlatformCouponPreferenceVO;
+import com.lin.user.domain.vo.MerchantSimpleVO;
 import com.lin.user.enums.UserType;
 import com.lin.user.exception.BizException;
 import com.lin.user.mapper.MerchantMapper;
@@ -19,6 +22,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -79,7 +85,8 @@ class MerchantServiceImplTest {
 
         verify(merchantMapper).insert(org.mockito.ArgumentMatchers.<Merchant>argThat(merchant -> merchant.getUserId().equals(7L)
                 && merchant.getMerchantStatus().equals(1)
-                && "APPROVED".equals(merchant.getReviewStatus())));
+                && "APPROVED".equals(merchant.getReviewStatus())
+                && Boolean.TRUE.equals(merchant.getAllowPlatformCoupons())));
         verify(sysUserRoleService).save(argThat(userRole -> userRole.getUserId().equals(7L) && userRole.getRoleId().equals(2L)));
     }
 
@@ -90,5 +97,52 @@ class MerchantServiceImplTest {
         BizException exception = assertThrows(BizException.class, () -> merchantService.addMerchant(new MerchantRegistDTO()));
 
         assertEquals(40911, exception.getCode());
+    }
+
+    @Test
+    void shouldReturnMerchantSimpleListByMerchantIds() {
+        when(merchantMapper.selectList(any())).thenReturn(List.of(
+                new Merchant().setId(11L).setShopName("Mori Atelier"),
+                new Merchant().setId(12L).setShopName("Serein Color Lab")
+        ));
+
+        List<MerchantSimpleVO> result = merchantService.listMerchantSimple(Arrays.asList(11L, 12L, 11L, null));
+
+        assertEquals(2, result.size());
+        assertEquals(11L, result.get(0).getMerchantId());
+        assertEquals("Mori Atelier", result.get(0).getShopName());
+        assertEquals(12L, result.get(1).getMerchantId());
+        assertEquals("Serein Color Lab", result.get(1).getShopName());
+    }
+
+    @Test
+    void shouldReturnCurrentMerchantPlatformCouponPreference() {
+        when(merchantMapper.selectOne(any())).thenReturn(new Merchant().setId(11L).setUserId(7L).setAllowPlatformCoupons(false));
+
+        MerchantPlatformCouponPreferenceVO result = merchantService.getCurrentPlatformCouponPreference();
+
+        assertEquals(false, result.getAllowPlatformCoupons());
+    }
+
+    @Test
+    void shouldUpdateCurrentMerchantPlatformCouponPreference() {
+        when(merchantMapper.selectOne(any())).thenReturn(new Merchant().setId(11L).setUserId(7L).setAllowPlatformCoupons(true));
+        when(merchantMapper.updateById(org.mockito.ArgumentMatchers.any(Merchant.class))).thenReturn(1);
+
+        MerchantPlatformCouponPreferenceVO result = merchantService.updateCurrentPlatformCouponPreference(false);
+
+        assertEquals(false, result.getAllowPlatformCoupons());
+        verify(merchantMapper).updateById(argThat((Merchant merchant) -> merchant.getId().equals(11L)
+                && Boolean.FALSE.equals(merchant.getAllowPlatformCoupons())));
+    }
+
+    @Test
+    void shouldReturnInternalMerchantPlatformCouponPreferenceWithDefaultEnabledFallback() {
+        when(merchantMapper.selectById(18L)).thenReturn(new Merchant().setId(18L).setAllowPlatformCoupons(null));
+
+        InternalMerchantPlatformCouponPreferenceVO result = merchantService.getMerchantPlatformCouponPreference(18L);
+
+        assertEquals(18L, result.getMerchantId());
+        assertEquals(true, result.getAllowPlatformCoupons());
     }
 }

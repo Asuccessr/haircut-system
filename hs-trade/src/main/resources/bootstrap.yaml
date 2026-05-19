@@ -7,6 +7,37 @@ spring:
     active: dev
   application:
     name: hs-trade
+  rabbitmq:
+    host: 192.168.150.102
+    port: 5672
+    username: admin
+    password: 123456
+    virtual-host: /
+    # 连接超时时间（毫秒）
+    connection-timeout: 15000
+    # 开启发送确认
+    publisher-confirm-type: correlated
+    # 开启发送返回
+    publisher-returns: true
+    listener:
+      simple:
+        # 手动确认模式
+        acknowledge-mode: manual
+        # 消费者最小数量
+        concurrency: 3
+        # 消费者最大数量
+        max-concurrency: 10
+        # 每次预取消息数量
+        prefetch: 1
+        # 消费失败后是否重新入队
+        default-requeue-rejected: false
+        # 重试配置
+        retry:
+          enabled: true
+          initial-interval: 1000
+          max-attempts: 3
+          max-interval: 10000
+          multiplier: 2
   config:
     import:
       - optional:nacos:spring-share-trade.yaml?refresh=false

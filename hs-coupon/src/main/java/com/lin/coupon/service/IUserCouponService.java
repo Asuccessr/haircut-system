@@ -10,6 +10,8 @@ import com.lin.coupon.domain.dto.internal.CouponSelectedCalculateRequest;
 import com.lin.coupon.domain.po.UserCoupon;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.lin.coupon.domain.vo.CouponCalculationVO;
+import com.lin.coupon.domain.vo.CouponClaimRequestStatusVO;
+import com.lin.coupon.domain.vo.CouponClaimSubmitVO;
 import com.lin.coupon.domain.vo.UserCouponListItemVO;
 import com.lin.coupon.response.PageResult;
 
@@ -23,7 +25,9 @@ import com.lin.coupon.response.PageResult;
  */
 public interface IUserCouponService extends IService<UserCoupon> {
 
-    void claimCoupon(ClaimCouponDTO request);
+    CouponClaimSubmitVO claimCoupon(ClaimCouponDTO request);
+
+    CouponClaimRequestStatusVO getClaimRequestStatus(String requestId);
 
     PageResult<UserCouponListItemVO> queryMyCoupons(MyCouponQueryDTO request);
 

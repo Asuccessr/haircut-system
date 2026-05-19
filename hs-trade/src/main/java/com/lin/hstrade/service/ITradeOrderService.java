@@ -15,6 +15,7 @@ import com.lin.hstrade.domain.dto.OrderRefundDTO;
 import com.lin.hstrade.domain.dto.OrderServeDTO;
 import com.lin.hstrade.domain.dto.PaymentCallbackDTO;
 import com.lin.hstrade.domain.po.TradeOrder;
+import com.lin.hstrade.domain.vo.InternalAppointmentOrderVO;
 import com.lin.hstrade.domain.vo.MerchantOrderListItemVO;
 import com.lin.hstrade.domain.vo.InternalTradeOrderVO;
 import com.lin.hstrade.domain.vo.OrderCreateVO;
@@ -25,11 +26,16 @@ import com.lin.hstrade.domain.vo.PayVO;
 import com.lin.hstrade.domain.vo.RefundVO;
 import com.lin.hstrade.response.PageResult;
 
+import java.util.List;
+import java.util.Map;
+
 public interface ITradeOrderService extends IService<TradeOrder> {
 
     OrderPreviewVO previewOrder(OrderPreviewDTO request);
 
     OrderCreateVO createOrder(OrderCreateDTO request);
+
+    OrderCreateVO getCreateRequestStatus(String requestId);
 
     PageResult<OrderListItemVO> queryMyOrders(OrderQueryDTO request);
 
@@ -58,4 +64,6 @@ public interface ITradeOrderService extends IService<TradeOrder> {
     RefundVO approveRefund(Long orderId, AdminRefundApproveDTO request);
 
     InternalTradeOrderVO getInternalOrderDetail(Long orderId);
+
+    Map<Long, InternalAppointmentOrderVO> queryInternalOrdersByAppointmentIds(List<Long> appointmentIds);
 }

@@ -37,6 +37,11 @@ public class CouponTemplateCreateDTO {
     @Min(value = 1, message = "每人限领数量至少为1")
     private Integer receiveLimitPerUser;
 
+    /**
+     * 发放模式为空时默认按 NORMAL 处理，兼容旧请求。
+     */
+    private String issueMode;
+
     @NotNull(message = "有效期类型不能为空")
     private Integer validType;
 

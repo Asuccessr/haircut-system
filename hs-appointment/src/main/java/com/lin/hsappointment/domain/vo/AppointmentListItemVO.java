@@ -13,6 +13,9 @@ public class AppointmentListItemVO {
     private String appointmentNo;
     private Long merchantId;
     private Long serviceId;
+    private Long tradeOrderId;
+    private String tradeOrderNo;
+    private String tradeOrderStatus;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private Integer duration;

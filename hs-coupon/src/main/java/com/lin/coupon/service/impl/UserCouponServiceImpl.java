@@ -8,11 +8,15 @@ import com.lin.coupon.domain.dto.internal.CouponBestCalculateRequest;
 import com.lin.coupon.domain.dto.internal.CouponConsumeRequest;
 import com.lin.coupon.domain.dto.internal.CouponLockRequest;
 import com.lin.coupon.domain.dto.internal.CouponRollbackRequest;
+import com.lin.coupon.domain.dto.internal.CouponSeckillClaimCommand;
 import com.lin.coupon.domain.dto.internal.CouponSelectedCalculateRequest;
 import com.lin.coupon.domain.po.UserCoupon;
 import com.lin.coupon.domain.po.CouponTemplate;
 import com.lin.coupon.domain.vo.CouponCalculationVO;
+import com.lin.coupon.domain.vo.CouponClaimRequestStatusVO;
+import com.lin.coupon.domain.vo.CouponClaimSubmitVO;
 import com.lin.coupon.domain.vo.UserCouponListItemVO;
+import com.lin.coupon.enums.CouponIssueMode;
 import com.lin.coupon.enums.CouponOperationType;
 import com.lin.coupon.enums.CouponOperatorType;
 import com.lin.coupon.enums.CouponTemplateStatus;
@@ -24,8 +28,10 @@ import com.lin.coupon.mapper.CouponTemplateMapper;
 import com.lin.coupon.mapper.UserCouponMapper;
 import com.lin.coupon.response.PageResult;
 import com.lin.coupon.service.CouponAuthService;
+import com.lin.coupon.service.CouponClaimAsyncService;
 import com.lin.coupon.service.ICouponOperationLogService;
 import com.lin.coupon.service.IUserCouponService;
+import com.lin.coupon.service.MerchantCouponPolicyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,6 +71,8 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
     private final CouponAuthService authService;
     private final CouponTemplateMapper couponTemplateMapper;
     private final ICouponOperationLogService operationLogService;
+    private final CouponClaimAsyncService couponClaimAsyncService;
+    private final MerchantCouponPolicyService merchantCouponPolicyService;
 
     /**
      * 用户领取优惠券
@@ -84,7 +92,7 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void claimCoupon(ClaimCouponDTO request) {
+    public CouponClaimSubmitVO claimCoupon(ClaimCouponDTO request) {
         // 获取当前登录用户ID，未登录则抛出异常
         Long userId = authService.requireCurrentUserId();
         LocalDateTime now = LocalDateTime.now();
@@ -93,30 +101,61 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
 
         // 校验优惠券模板是否存在且未删除
         CouponTemplate template = requireTemplate(request.getTemplateId());
+        CouponIssueMode issueMode = parseIssueMode(template.getIssueMode());
+        // 秒杀券只在接入层做预扣和排队，真正写库交给异步消费者。
+        if (issueMode == CouponIssueMode.SECKILL) {
+            if (resolveTemplateStatus(template, now) != CouponTemplateStatus.ACTIVE) {
+                throw CouponErrorCode.TEMPLATE_STATUS_CONFLICT.toException("当前优惠券模板暂不可领取");
+            }
+            return couponClaimAsyncService.acceptClaim(userId, template);
+        }
+        UserCoupon coupon = claimCouponSynchronously(template, userId, now);
+        return CouponClaimSubmitVO.builder()
+                .accepted(true)
+                .requestStatus("SUCCESS")
+                .message("优惠券领取成功")
+                .userCouponId(coupon.getId())
+                .build();
+    }
+
+    @Override
+    public CouponClaimRequestStatusVO getClaimRequestStatus(String requestId) {
+        return couponClaimAsyncService.getRequestStatus(requestId);
+    }
+
+    /**
+     * 供 RabbitMQ 消费端调用的秒杀落库逻辑。
+     * 这里仍然会重新校验模板和限领，确保数据库侧结果正确。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public UserCoupon processSeckillClaim(CouponSeckillClaimCommand command) {
+        LocalDateTime now = LocalDateTime.now();
+        expireCouponsByUser(command.getUserId(), now);
+        CouponTemplate template = requireTemplate(command.getTemplateId());
+        if (resolveTemplateStatus(template, now) != CouponTemplateStatus.ACTIVE) {
+            throw CouponErrorCode.TEMPLATE_STATUS_CONFLICT.toException("当前优惠券模板暂不可领取");
+        }
+        validateReceiveLimit(command.getUserId(), template);
+        if (couponTemplateMapper.incrementIssuedStock(template.getId()) == 0) {
+            throw CouponErrorCode.OUT_OF_STOCK.toException();
+        }
+        return persistClaimedCoupon(template, command.getUserId(), now);
+    }
+
+    /**
+     * 普通券仍然走同步创建用户券的路径。
+     */
+    private UserCoupon claimCouponSynchronously(CouponTemplate template, Long userId, LocalDateTime now) {
         // 解析模板当前状态，判断是否处于可领取状态
         if (resolveTemplateStatus(template, now) != CouponTemplateStatus.ACTIVE) {
             throw CouponErrorCode.TEMPLATE_STATUS_CONFLICT.toException("当前优惠券模板暂不可领取");
         }
-        // 统计用户已领取该模板的数量
-        int receivedCount = Optional.ofNullable(baseMapper.countReceivedByUser(userId, template.getId())).orElse(0);
-        // 获取单人领取上限，默认为1张
-        int receiveLimit = template.getReceiveLimitPerUser() == null ? 1 : template.getReceiveLimitPerUser();
-        if (receivedCount >= receiveLimit) {
-            throw CouponErrorCode.RECEIVE_LIMIT_REACHED.toException();
-        }
+        validateReceiveLimit(userId, template);
         // 原子性增加模板已发放库存，防止超发
         if (couponTemplateMapper.incrementIssuedStock(template.getId()) == 0) {
             throw CouponErrorCode.OUT_OF_STOCK.toException();
         }
-
-        // 构建用户优惠券实例
-        UserCoupon coupon = buildUserCoupon(template, userId, now);
-        if (!save(coupon)) {
-            throw CouponErrorCode.SAVE_FAILED.toException();
-        }
-        // 记录领取操作日志
-        operationLogService.saveLog(coupon, CouponOperationType.CLAIM, null, coupon.getStatus(),
-                CouponOperatorType.USER, userId, null, "用户领取优惠券");
+        return persistClaimedCoupon(template, userId, now);
     }
 
     /**
@@ -137,10 +176,18 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         LocalDateTime now = LocalDateTime.now();
         // 查询前先自动过期该用户的已过期优惠券
         expireCouponsByUser(userId, now);
+        Long merchantId = request == null ? null : request.getMerchantId();
+        boolean allowPlatformCoupons = merchantCouponPolicyService.allowPlatformCoupons(merchantId);
 
         // 构建分页查询条件
         Page<UserCoupon> page = lambdaQuery()
                 .eq(UserCoupon::getUserId, userId)
+                .and(merchantId != null, wrapper -> {
+                    wrapper.eq(UserCoupon::getMerchantId, merchantId);
+                    if (allowPlatformCoupons) {
+                        wrapper.or().eq(UserCoupon::getMerchantId, PLATFORM_MERCHANT_ID);
+                    }
+                })
                 // 状态筛选：0表示可用（未使用+已锁定）
                 .in(Objects.equals(request.getStatus(), 0),
                         UserCoupon::getStatus,
@@ -177,12 +224,14 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
     public CouponCalculationVO calculateBestCoupon(CouponBestCalculateRequest request) {
         validateAmount(request.getTotalOrderAmount());
         LocalDateTime now = LocalDateTime.now();
+        boolean allowPlatformCoupons = merchantCouponPolicyService.allowPlatformCoupons(request.getMerchantId());
         // 先自动过期该用户的已过期优惠券
         expireCouponsByUser(request.getUserId(), now);
         // 查询所有可用优惠券，选择减免金额最大的
         return baseMapper.selectApplicableCoupons(request.getUserId(), request.getMerchantId(), now)
                 .stream()
-                .map(coupon -> buildCalculation(coupon, request.getTotalOrderAmount()))
+                .filter(coupon -> supportsMerchant(coupon.getMerchantId(), request.getMerchantId(), allowPlatformCoupons))
+                .map(coupon -> buildCalculation(coupon, request.getTotalOrderAmount(), loadIssueMode(coupon.getTemplateId())))
                 .filter(Objects::nonNull)
                 // 排序规则：减免金额降序 > 有效期晚的优先 > 用户优惠券ID升序
                 .sorted(Comparator.comparing(CouponCalculationVO::getDiscountAmount, Comparator.reverseOrder())
@@ -216,7 +265,8 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
             throw CouponErrorCode.USER_COUPON_FORBIDDEN.toException();
         }
         // 校验优惠券是否适用于当前商家
-        if (!supportsMerchant(coupon.getMerchantId(), request.getMerchantId())) {
+        boolean allowPlatformCoupons = merchantCouponPolicyService.allowPlatformCoupons(request.getMerchantId());
+        if (!supportsMerchant(coupon.getMerchantId(), request.getMerchantId(), allowPlatformCoupons)) {
             throw CouponErrorCode.COUPON_NOT_APPLICABLE.toException("优惠券不适用于当前商家");
         }
         // 校验优惠券状态必须为未使用
@@ -228,7 +278,7 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
             throw CouponErrorCode.COUPON_NOT_APPLICABLE.toException();
         }
         // 计算优惠金额
-        CouponCalculationVO result = buildCalculation(coupon, request.getTotalOrderAmount());
+        CouponCalculationVO result = buildCalculation(coupon, request.getTotalOrderAmount(), loadIssueMode(coupon.getTemplateId()));
         if (result == null) {
             throw CouponErrorCode.COUPON_NOT_APPLICABLE.toException();
         }
@@ -448,7 +498,7 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
      * @param totalOrderAmount 订单总金额
      * @return 计算结果，若不满足使用条件则返回null
      */
-    private CouponCalculationVO buildCalculation(UserCoupon coupon, BigDecimal totalOrderAmount) {
+    private CouponCalculationVO buildCalculation(UserCoupon coupon, BigDecimal totalOrderAmount, String issueMode) {
         // 获取使用门槛，默认为0
         BigDecimal thresholdAmount = coupon.getThresholdAmount() == null ? ZERO_AMOUNT : coupon.getThresholdAmount();
         // 订单金额必须达到使用门槛
@@ -493,9 +543,34 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
                 .thresholdAmount(coupon.getThresholdAmount())
                 .discountAmount(discountAmount)
                 .actualPayAmount(actualPayAmount.max(ZERO_AMOUNT))
+                .issueMode(issueMode)
                 .validStartTime(coupon.getValidStartTime())
                 .validEndTime(coupon.getValidEndTime())
                 .build();
+    }
+
+    /**
+     * 把通用的用户限领校验抽出来，给同步/异步两条路径复用。
+     */
+    private void validateReceiveLimit(Long userId, CouponTemplate template) {
+        int receivedCount = Optional.ofNullable(baseMapper.countReceivedByUser(userId, template.getId())).orElse(0);
+        int receiveLimit = template.getReceiveLimitPerUser() == null ? 1 : template.getReceiveLimitPerUser();
+        if (receivedCount >= receiveLimit) {
+            throw CouponErrorCode.RECEIVE_LIMIT_REACHED.toException();
+        }
+    }
+
+    /**
+     * 封装用户券落库和日志记录，确保同步/异步路径数据结构完全一致。
+     */
+    private UserCoupon persistClaimedCoupon(CouponTemplate template, Long userId, LocalDateTime now) {
+        UserCoupon coupon = buildUserCoupon(template, userId, now);
+        if (!save(coupon)) {
+            throw CouponErrorCode.SAVE_FAILED.toException();
+        }
+        operationLogService.saveLog(coupon, CouponOperationType.CLAIM, null, coupon.getStatus(),
+                CouponOperatorType.USER, userId, null, "用户领取优惠券");
+        return coupon;
     }
 
     /**
@@ -612,8 +687,11 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
      * @param merchantId 当前商家ID
      * @return 是否适用
      */
-    private boolean supportsMerchant(Long couponMerchantId, Long merchantId) {
-        return Objects.equals(couponMerchantId, PLATFORM_MERCHANT_ID) || Objects.equals(couponMerchantId, merchantId);
+    private boolean supportsMerchant(Long couponMerchantId, Long merchantId, boolean allowPlatformCoupons) {
+        if (Objects.equals(couponMerchantId, PLATFORM_MERCHANT_ID)) {
+            return allowPlatformCoupons;
+        }
+        return Objects.equals(couponMerchantId, merchantId);
     }
 
     /**
@@ -705,6 +783,18 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         } catch (IllegalArgumentException exception) {
             throw CouponErrorCode.COUPON_NOT_APPLICABLE.toException("优惠券有效期类型不合法");
         }
+    }
+
+    private CouponIssueMode parseIssueMode(String code) {
+        try {
+            return CouponIssueMode.of(code);
+        } catch (IllegalArgumentException exception) {
+            throw CouponErrorCode.COUPON_NOT_APPLICABLE.toException("优惠券发放模式不合法");
+        }
+    }
+
+    private String loadIssueMode(Long templateId) {
+        return parseIssueMode(requireTemplate(templateId).getIssueMode()).name();
     }
 
     /**

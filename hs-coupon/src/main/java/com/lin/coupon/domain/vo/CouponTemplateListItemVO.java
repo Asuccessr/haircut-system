@@ -22,6 +22,7 @@ public class CouponTemplateListItemVO {
     private Integer usedStock;
     private Integer remainingStock;
     private Integer receiveLimitPerUser;
+    private String issueMode;
     private Integer validType;
     private LocalDateTime startTime;
     private LocalDateTime endTime;

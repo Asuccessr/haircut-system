@@ -1,7 +1,9 @@
 package com.lin.hscatalog;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lin.hscatalog.client.InternalMerchantClient;
 import com.lin.hscatalog.client.UserClient;
+import com.lin.hscatalog.client.dto.MerchantSimpleDTO;
 import com.lin.hscatalog.client.dto.UserCurrentInfoDTO;
 import com.lin.hscatalog.response.ApiResponse;
 import org.junit.jupiter.api.Assertions;
@@ -18,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.Map;
 
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -51,6 +54,9 @@ class CatalogControllerIntegrationTest {
     @MockBean
     private UserClient userClient;
 
+    @MockBean
+    private InternalMerchantClient internalMerchantClient;
+
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("delete from service_media");
@@ -71,6 +77,8 @@ class CatalogControllerIntegrationTest {
         jdbcTemplate.update(
                 "insert into service_info(id, merchant_id, category_id, service_name, cover_url, description, price, duration, support_home_service, audit_status, publish_status, sales_count, deleted, created_by, updated_by, created_at, updated_at) values (2, 101, 1, '草稿服务', '/cover2.png', 'desc', 66.00, 45, 0, 'PENDING', 'DRAFT', 0, 0, 101, 101, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
         );
+        when(internalMerchantClient.listMerchantSimple(anyList()))
+                .thenReturn(ApiResponse.success("success", List.of(buildMerchantSimple(101L, "Mori Atelier"))));
     }
 
     @Test
@@ -82,7 +90,17 @@ class CatalogControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items.length()").value(1))
                 .andExpect(jsonPath("$.data.items[0].serviceId").value(1))
+                .andExpect(jsonPath("$.data.items[0].merchantName").value("Mori Atelier"))
                 .andExpect(jsonPath("$.data.items[0].tags[0]").value("热门"));
+    }
+
+    @Test
+    void shouldReturnVisibleServiceDetailWithMerchantName() throws Exception {
+        mockMvc.perform(get("/catalog/services/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.serviceId").value(1))
+                .andExpect(jsonPath("$.data.merchantName").value("Mori Atelier"))
+                .andExpect(jsonPath("$.data.categoryName").value("洗剪吹"));
     }
 
     @Test
@@ -187,5 +205,12 @@ class CatalogControllerIntegrationTest {
         currentUser.setId(userId);
         currentUser.setRoleCodes(List.of(roleCodes));
         return ApiResponse.success("success", currentUser);
+    }
+
+    private MerchantSimpleDTO buildMerchantSimple(Long merchantId, String shopName) {
+        MerchantSimpleDTO merchant = new MerchantSimpleDTO();
+        merchant.setMerchantId(merchantId);
+        merchant.setShopName(shopName);
+        return merchant;
     }
 }

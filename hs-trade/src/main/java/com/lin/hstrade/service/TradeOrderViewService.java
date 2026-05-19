@@ -5,6 +5,7 @@ import com.lin.hstrade.domain.po.TradeOrder;
 import com.lin.hstrade.domain.po.TradeOrderItem;
 import com.lin.hstrade.domain.po.TradePaymentRecord;
 import com.lin.hstrade.domain.po.TradeRefundRecord;
+import com.lin.hstrade.domain.vo.InternalAppointmentOrderVO;
 import com.lin.hstrade.domain.vo.InternalTradeOrderVO;
 import com.lin.hstrade.domain.vo.MerchantOrderListItemVO;
 import com.lin.hstrade.domain.vo.OrderCreateVO;
@@ -49,9 +50,22 @@ public class TradeOrderViewService {
 
     public OrderCreateVO toCreateVO(TradeOrder order) {
         return OrderCreateVO.builder()
+                .accepted(true)
                 .orderId(order.getId())
                 .orderNo(order.getOrderNo())
                 .status(order.getStatus())
+                .build();
+    }
+
+    /**
+     * 组装异步受理结果，供秒杀建单接口和轮询接口复用。
+     */
+    public OrderCreateVO toAcceptedCreateVO(String requestId, String requestStatus, String message) {
+        return OrderCreateVO.builder()
+                .accepted(true)
+                .requestId(requestId)
+                .requestStatus(requestStatus)
+                .message(message)
                 .build();
     }
 
@@ -154,6 +168,15 @@ public class TradeOrderViewService {
                 .completedTime(order.getCompletedTime())
                 .serviceName(requiredItem.getServiceName())
                 .coverUrl(requiredItem.getCoverUrl())
+                .build();
+    }
+
+    public InternalAppointmentOrderVO toInternalAppointmentOrderVO(TradeOrder order) {
+        return InternalAppointmentOrderVO.builder()
+                .orderId(order.getId())
+                .appointmentId(order.getAppointmentId())
+                .orderNo(order.getOrderNo())
+                .status(order.getStatus())
                 .build();
     }
 

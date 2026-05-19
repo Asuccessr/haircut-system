@@ -62,6 +62,9 @@ public class Merchant implements Serializable {
     @ApiModelProperty(value = "商家状态 1正常 0停用")
     private Integer merchantStatus;
 
+    @ApiModelProperty(value = "是否允许使用平台发放的优惠券")
+    private Boolean allowPlatformCoupons;
+
     @ApiModelProperty(value = "创建时间")
     private LocalDateTime createdAt;
 

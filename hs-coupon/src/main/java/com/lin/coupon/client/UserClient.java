@@ -5,7 +5,7 @@ import com.lin.coupon.response.ApiResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 
-@FeignClient(name = "hs-user", path = "/user")
+@FeignClient(contextId = "couponUserClient", name = "hs-user", path = "/user")
 public interface UserClient {
 
     @GetMapping("/info")

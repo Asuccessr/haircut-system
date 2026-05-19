@@ -20,6 +20,7 @@ public class AvailableCouponTemplateVO {
     private Integer totalStock;
     private Integer remainingStock;
     private Integer receiveLimitPerUser;
+    private String issueMode;
     private Integer validType;
     private LocalDateTime startTime;
     private LocalDateTime endTime;

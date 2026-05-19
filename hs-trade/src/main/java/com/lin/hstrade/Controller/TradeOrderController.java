@@ -47,6 +47,12 @@ public class TradeOrderController {
         return ApiResponse.success("创建成功", tradeOrderService.createOrder(request));
     }
 
+    @GetMapping("/create-requests/{requestId}")
+    @ApiOperation("查询建单请求结果")
+    public ApiResponse<OrderCreateVO> getCreateRequestStatus(@PathVariable String requestId) {
+        return ApiResponse.success("获取成功", tradeOrderService.getCreateRequestStatus(requestId));
+    }
+
     @GetMapping("/my")
     @ApiOperation("我的订单列表")
     public ApiResponse<PageResult<OrderListItemVO>> queryMyOrders(@Valid OrderQueryDTO request) {

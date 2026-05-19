@@ -19,6 +19,7 @@ import com.lin.hstrade.domain.dto.OrderPayDTO;
 import com.lin.hstrade.domain.dto.OrderRefundDTO;
 import com.lin.hstrade.domain.dto.PaymentCallbackDTO;
 import com.lin.hstrade.domain.po.TradeOrder;
+import com.lin.hstrade.domain.vo.InternalAppointmentOrderVO;
 import com.lin.hstrade.domain.vo.InternalTradeOrderVO;
 import com.lin.hstrade.domain.vo.MerchantOrderListItemVO;
 import com.lin.hstrade.domain.vo.OrderCreateVO;
@@ -29,6 +30,8 @@ import com.lin.hstrade.exception.TradeBizException;
 import com.lin.hstrade.exception.TradeErrorCode;
 import com.lin.hstrade.response.ApiResponse;
 import com.lin.hstrade.response.PageResult;
+import com.lin.hstrade.service.TradeOrderCloseConsumer;
+import com.lin.hstrade.service.TradeOrderCreateConsumer;
 import com.lin.hstrade.service.ITradeOrderService;
 import com.lin.hstrade.service.TradeSnapshot;
 import com.lin.hstrade.service.impl.TradeOrderItemServiceImpl;
@@ -36,6 +39,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
+import org.springframework.amqp.core.MessagePostProcessor;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -54,11 +61,14 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -82,6 +92,12 @@ class TradeOrderServiceIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private TradeOrderCreateConsumer tradeOrderCreateConsumer;
+
+    @Autowired
+    private TradeOrderCloseConsumer tradeOrderCloseConsumer;
+
     @MockBean
     private UserClient userClient;
 
@@ -97,14 +113,22 @@ class TradeOrderServiceIntegrationTest {
     @MockBean
     private StringRedisTemplate stringRedisTemplate;
 
+    @MockBean
+    private RabbitTemplate rabbitTemplate;
+
+    @MockBean
+    private RedissonClient redissonClient;
+
     @SpyBean
     private TradeOrderItemServiceImpl orderItemService;
 
     private Map<String, String> redisLocks;
+    private RLock orderLock;
 
     @BeforeEach
     void setUp() {
-        reset(userClient, appointmentClient, catalogClient, couponClient, stringRedisTemplate, orderItemService);
+        reset(userClient, appointmentClient, catalogClient, couponClient, stringRedisTemplate,
+                rabbitTemplate, redissonClient, orderItemService);
         cleanupTables();
 
         redisLocks = new HashMap<>();
@@ -113,10 +137,23 @@ class TradeOrderServiceIntegrationTest {
         when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.setIfAbsent(any(String.class), any(String.class), any(Duration.class)))
                 .thenAnswer(invocation -> redisLocks.putIfAbsent(invocation.getArgument(0), invocation.getArgument(1)) == null);
+        doAnswer(invocation -> {
+            redisLocks.put(invocation.getArgument(0), invocation.getArgument(1));
+            return null;
+        }).when(valueOperations).set(any(String.class), any(String.class), any(Duration.class));
         when(valueOperations.get(any(String.class)))
                 .thenAnswer(invocation -> redisLocks.get(invocation.getArgument(0)));
         when(stringRedisTemplate.delete(any(String.class)))
                 .thenAnswer(invocation -> redisLocks.remove(invocation.getArgument(0)) != null);
+
+        orderLock = mock(RLock.class);
+        when(redissonClient.getLock(anyString())).thenReturn(orderLock);
+        try {
+            when(orderLock.tryLock(anyLong(), any(TimeUnit.class))).thenReturn(true);
+        } catch (InterruptedException exception) {
+            throw new IllegalStateException(exception);
+        }
+        when(orderLock.isHeldByCurrentThread()).thenReturn(true);
 
         stubCurrentUser(3001L, "USER");
         when(userClient.getMerchantId()).thenReturn(2001L);
@@ -125,7 +162,7 @@ class TradeOrderServiceIntegrationTest {
         when(catalogClient.getServiceDetail(anyLong()))
                 .thenAnswer(invocation -> ApiResponse.success("success", buildService(invocation.getArgument(0), 2001L, new BigDecimal("100.00"))));
         when(couponClient.calculateSelected(any()))
-                .thenReturn(ApiResponse.success("success", buildCouponCalculation(7001L, new BigDecimal("20.00"), new BigDecimal("80.00"))));
+                .thenReturn(ApiResponse.success("success", buildCouponCalculation(7001L, new BigDecimal("20.00"), new BigDecimal("80.00"), "NORMAL")));
         when(couponClient.lockCoupon(any(CouponLockDTO.class)))
                 .thenReturn(ApiResponse.success("success", true));
         when(couponClient.consumeCoupon(any(CouponLockDTO.class)))
@@ -167,6 +204,32 @@ class TradeOrderServiceIntegrationTest {
         Assertions.assertEquals(new BigDecimal("20.00"), saved.getDiscountAmount());
         Assertions.assertEquals(new BigDecimal("80.00"), saved.getPayableAmount());
         verify(couponClient, times(1)).lockCoupon(any(CouponLockDTO.class));
+    }
+
+    @Test
+    void shouldAcceptAsyncCreateRequestForSeckillCouponAndFinishViaConsumer() {
+        when(couponClient.calculateSelected(any()))
+                .thenReturn(ApiResponse.success("success",
+                        buildCouponCalculation(7001L, new BigDecimal("20.00"), new BigDecimal("80.00"), "SECKILL")));
+
+        OrderCreateDTO request = new OrderCreateDTO();
+        request.setAppointmentId(5001L);
+        request.setCouponId(7001L);
+
+        OrderCreateVO accepted = tradeOrderService.createOrder(request);
+
+        Assertions.assertEquals("PROCESSING", accepted.getRequestStatus());
+        Assertions.assertNotNull(accepted.getRequestId());
+        Assertions.assertEquals(0, count("trade_order"));
+
+        ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
+        verify(rabbitTemplate).convertAndSend(eq("trade.order.create.exchange"), eq("trade.order.create"), payloadCaptor.capture());
+        tradeOrderCreateConsumer.consume(payloadCaptor.getValue());
+
+        OrderCreateVO result = tradeOrderService.getCreateRequestStatus(accepted.getRequestId());
+        Assertions.assertEquals("SUCCESS", result.getRequestStatus());
+        Assertions.assertNotNull(result.getOrderId());
+        Assertions.assertEquals(1, count("trade_order"));
     }
 
     @Test
@@ -238,6 +301,32 @@ class TradeOrderServiceIntegrationTest {
         Assertions.assertEquals("SUCCESS", queryForString("select pay_status from trade_payment_record where id = 302"));
         Assertions.assertEquals(1, count("trade_order_log"));
         verify(couponClient, times(1)).consumeCoupon(any(CouponLockDTO.class));
+    }
+
+    @Test
+    void shouldAutoClosePendingOrderAndRollbackCouponAfterDelayMessage() {
+        OrderCreateDTO request = new OrderCreateDTO();
+        request.setAppointmentId(5001L);
+        request.setCouponId(7001L);
+
+        OrderCreateVO order = tradeOrderService.createOrder(request);
+        OrderPayDTO payRequest = new OrderPayDTO();
+        payRequest.setPayChannel("MOCK");
+        PayVO pay = tradeOrderService.payOrder(order.getOrderId(), payRequest);
+        Assertions.assertEquals("PAYING", pay.getPayStatus());
+
+        ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
+        verify(rabbitTemplate).convertAndSend(
+                eq("trade.order.close.delay.exchange"),
+                eq("trade.order.close.delay"),
+                payloadCaptor.capture(),
+                any(MessagePostProcessor.class)
+        );
+        tradeOrderCloseConsumer.consume(payloadCaptor.getValue());
+
+        Assertions.assertEquals("CLOSED", queryForString("select status from trade_order where id = " + order.getOrderId()));
+        Assertions.assertEquals("CLOSED", queryForString("select pay_status from trade_payment_record where order_id = " + order.getOrderId()));
+        verify(couponClient, times(1)).rollbackCoupon(any(CouponRollbackDTO.class));
     }
 
     @Test
@@ -331,6 +420,21 @@ class TradeOrderServiceIntegrationTest {
         Assertions.assertEquals("COMPLETED", result.getStatus());
     }
 
+    @Test
+    void shouldQueryInternalOrdersByAppointmentIds() {
+        seedOrder(209L, "ORD_A5001", 3001L, 2001L, 5001L, "PAID", null,
+                new BigDecimal("100.00"), new BigDecimal("0.00"), new BigDecimal("100.00"), new BigDecimal("100.00"));
+        seedOrder(210L, "ORD_A5002", 3001L, 2001L, 5002L, "CANCELLED", null,
+                new BigDecimal("120.00"), new BigDecimal("0.00"), new BigDecimal("120.00"), new BigDecimal("0.00"));
+
+        Map<Long, InternalAppointmentOrderVO> result = tradeOrderService.queryInternalOrdersByAppointmentIds(List.of(5001L, 5002L, 5003L));
+
+        Assertions.assertEquals(2, result.size());
+        Assertions.assertEquals("ORD_A5001", result.get(5001L).getOrderNo());
+        Assertions.assertEquals("PAID", result.get(5001L).getStatus());
+        Assertions.assertEquals("CANCELLED", result.get(5002L).getStatus());
+    }
+
     private void cleanupTables() {
         jdbcTemplate.update("delete from trade_order_log");
         jdbcTemplate.update("delete from trade_refund_record");
@@ -374,11 +478,13 @@ class TradeOrderServiceIntegrationTest {
         return service;
     }
 
-    private CouponCalculationDTO buildCouponCalculation(Long userCouponId, BigDecimal discountAmount, BigDecimal actualPayAmount) {
+    private CouponCalculationDTO buildCouponCalculation(Long userCouponId, BigDecimal discountAmount,
+                                                        BigDecimal actualPayAmount, String issueMode) {
         CouponCalculationDTO calculation = new CouponCalculationDTO();
         calculation.setUserCouponId(userCouponId);
         calculation.setDiscountAmount(discountAmount);
         calculation.setActualPayAmount(actualPayAmount);
+        calculation.setIssueMode(issueMode);
         return calculation;
     }
 

@@ -1,5 +1,6 @@
 package com.lin.user.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.lin.common.service.OssService;
@@ -7,7 +8,10 @@ import com.lin.user.domain.dto.MerchantRegistDTO;
 import com.lin.user.domain.po.Merchant;
 import com.lin.user.domain.po.SysUser;
 import com.lin.user.domain.po.SysUserRole;
+import com.lin.user.domain.vo.InternalMerchantPlatformCouponPreferenceVO;
 import com.lin.user.domain.vo.MerchantInfoVO;
+import com.lin.user.domain.vo.MerchantPlatformCouponPreferenceVO;
+import com.lin.user.domain.vo.MerchantSimpleVO;
 import com.lin.user.enums.UserType;
 import com.lin.user.exception.AuthErrorCode;
 import com.lin.user.exception.BizException;
@@ -25,7 +29,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
 import java.time.LocalDateTime;
+import java.util.stream.Collectors;
 
 /**
  * 商家扩展信息服务实现
@@ -36,6 +44,7 @@ import java.time.LocalDateTime;
 public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> implements IMerchantService {
 
     private static final String REVIEW_STATUS_APPROVED = "APPROVED";
+    private static final boolean DEFAULT_ALLOW_PLATFORM_COUPONS = true;
 
     private final ISysUserRoleService sysUserRoleService;
     private final ISysRoleService sysRoleService;
@@ -65,6 +74,7 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
         merchant.setDescription(normalize(merchantDTO.getDescription()));
         merchant.setReviewStatus(REVIEW_STATUS_APPROVED);
         merchant.setMerchantStatus(1);
+        merchant.setAllowPlatformCoupons(DEFAULT_ALLOW_PLATFORM_COUPONS);
         merchant.setCreatedAt(now);
         merchant.setUpdatedAt(now);
 
@@ -118,9 +128,64 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
                 .description(merchant.getDescription())
                 .reviewStatus(merchant.getReviewStatus())
                 .merchantStatus(merchant.getMerchantStatus())
+                .allowPlatformCoupons(resolveAllowPlatformCoupons(merchant))
                 .createdAt(merchant.getCreatedAt())
                 .updatedAt(merchant.getUpdatedAt())
                 .build();
+    }
+
+    @Override
+    public MerchantPlatformCouponPreferenceVO getCurrentPlatformCouponPreference() {
+        Merchant merchant = requireCurrentMerchant();
+        return MerchantPlatformCouponPreferenceVO.builder()
+                .allowPlatformCoupons(resolveAllowPlatformCoupons(merchant))
+                .build();
+    }
+
+    @Override
+    public MerchantPlatformCouponPreferenceVO updateCurrentPlatformCouponPreference(Boolean allowPlatformCoupons) {
+        Merchant merchant = requireCurrentMerchant();
+        merchant.setAllowPlatformCoupons(Boolean.TRUE.equals(allowPlatformCoupons));
+        merchant.setUpdatedAt(LocalDateTime.now());
+        if (!updateById(merchant)) {
+            throw MerchantErrorCode.MERCHANT_CREATE_FAILED.toException();
+        }
+        return MerchantPlatformCouponPreferenceVO.builder()
+                .allowPlatformCoupons(resolveAllowPlatformCoupons(merchant))
+                .build();
+    }
+
+    @Override
+    public InternalMerchantPlatformCouponPreferenceVO getMerchantPlatformCouponPreference(Long merchantId) {
+        Merchant merchant = getById(merchantId);
+        if (merchant == null) {
+            throw MerchantErrorCode.MERCHANT_NOT_FOUND.toException();
+        }
+        return InternalMerchantPlatformCouponPreferenceVO.builder()
+                .merchantId(merchant.getId())
+                .allowPlatformCoupons(resolveAllowPlatformCoupons(merchant))
+                .build();
+    }
+
+    @Override
+    public List<MerchantSimpleVO> listMerchantSimple(List<Long> merchantIds) {
+        List<Long> normalizedIds = merchantIds == null ? Collections.emptyList() : merchantIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (normalizedIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        return baseMapper.selectList(new QueryWrapper<Merchant>()
+                        .in("id", normalizedIds)
+                        .select("id", "shop_name"))
+                .stream()
+                .map(merchant -> MerchantSimpleVO.builder()
+                        .merchantId(merchant.getId())
+                        .shopName(merchant.getShopName())
+                        .build())
+                .collect(Collectors.toList());
     }
 
     private Long requireCurrentUserId() {
@@ -133,6 +198,22 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
 
     private Merchant findMerchantByUserId(Long userId) {
         return getBaseMapper().selectOne(new LambdaQueryWrapper<Merchant>().eq(Merchant::getUserId, userId));
+    }
+
+    private Merchant requireCurrentMerchant() {
+        Long userId = requireCurrentUserId();
+        Merchant merchant = findMerchantByUserId(userId);
+        if (merchant == null) {
+            throw MerchantErrorCode.MERCHANT_NOT_FOUND.toException();
+        }
+        return merchant;
+    }
+
+    /**
+     * 老数据可能还没有显式写入开关值，这里统一按默认开启兜底。
+     */
+    private boolean resolveAllowPlatformCoupons(Merchant merchant) {
+        return merchant == null || !Boolean.FALSE.equals(merchant.getAllowPlatformCoupons());
     }
 
     private void validateOssUrl(String url, String message) {

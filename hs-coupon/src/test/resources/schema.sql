@@ -14,6 +14,7 @@ create table coupon_template (
     issued_stock int,
     used_stock int,
     receive_limit_per_user int,
+    issue_mode varchar(16),
     valid_type int,
     start_time timestamp,
     end_time timestamp,
