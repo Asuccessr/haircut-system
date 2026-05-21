@@ -30,7 +30,7 @@ const displayedPopularSearches = computed(() => (home.value?.popularSearches ?? 
 const featuredCategories = computed(() => (home.value?.categories ?? []).slice(0, 3))
 
 useHead({
-  title: 'HairCutView | 精选理发预约与 AI 风格灵感',
+  title: 'HairCutView | 精选理发预约与 AI 助手',
   meta: [
     {
       name: 'description',
@@ -38,11 +38,11 @@ useHead({
     },
     {
       property: 'og:title',
-      content: 'HairCutView | AI 理发预约平台',
+      content: 'HairCutView | AI 助手理发预约平台',
     },
     {
       property: 'og:description',
-      content: '精选商家、上门服务、优惠券与 AI 风格灵感入口，一站式完成理发预约。',
+      content: '精选商家、上门服务、优惠券与 AI 助手入口，一站式完成理发预约。',
     },
   ],
 })
@@ -81,13 +81,13 @@ function applyPopularSearch(keyword: string) {
             也找到合适的发型师
           </h1>
           <p class="max-w-2xl text-lg leading-8 text-[color:var(--copy)]">
-            支持到店与上门服务，把精选服务、真实评价、优惠券和 AI 发型灵感入口放进同一条顺滑预约链路。
+            支持到店与上门服务，把精选服务、真实评价、优惠券和 AI 助手放进同一条顺滑预约链路。
           </p>
         </div>
 
         <div class="flex flex-wrap gap-3">
           <RouterLink class="primary-button" to="/services">立即浏览服务</RouterLink>
-          <RouterLink class="secondary-button" to="/ai-style">先试试 AI 发型灵感</RouterLink>
+          <RouterLink class="secondary-button" to="/ai-style">让 AI 帮我梳理预约</RouterLink>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-3">
@@ -200,26 +200,26 @@ function applyPopularSearch(keyword: string) {
       <article class="surface-card overflow-hidden p-6">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p class="text-sm font-semibold uppercase tracking-[0.2em] text-[color:var(--brand-deep)]">AI 风格入口</p>
-            <h2 class="mt-2 text-3xl font-semibold text-[color:var(--ink)]">不是科技蓝实验室，而是像一位懂审美的发型顾问</h2>
+            <p class="text-sm font-semibold uppercase tracking-[0.2em] text-[color:var(--brand-deep)]">AI 助手入口</p>
+            <h2 class="mt-2 text-3xl font-semibold text-[color:var(--ink)]">让 AI 帮你找服务、查时段、整理预约信息</h2>
           </div>
-          <RouterLink class="secondary-button" to="/ai-style">查看 AI 入口</RouterLink>
+          <RouterLink class="secondary-button" to="/ai-style">进入 AI 助手</RouterLink>
         </div>
         <div class="mt-6 grid gap-4 lg:grid-cols-3">
           <article class="rounded-[26px] bg-[linear-gradient(180deg,#fff6ea_0%,#ffffff_100%)] p-5">
             <el-icon class="text-[color:var(--brand-deep)]"><MagicStick /></el-icon>
-            <h3 class="mt-4 text-lg font-semibold text-[color:var(--ink)]">脸型灵感</h3>
-            <p class="mt-2 text-sm leading-7 text-[color:var(--copy)]">首期展示 AI 判断与风格建议的完整路径，让用户先理解这项能力。</p>
+            <h3 class="mt-4 text-lg font-semibold text-[color:var(--ink)]">服务判断</h3>
+            <p class="mt-2 text-sm leading-7 text-[color:var(--copy)]">让 AI 先帮你判断当前想法适不适合，再决定是否直接进预约。</p>
           </article>
           <article class="rounded-[26px] bg-[linear-gradient(180deg,#fffaf4_0%,#ffffff_100%)] p-5">
             <el-icon class="text-[color:var(--brand-deep)]"><TrendCharts /></el-icon>
-            <h3 class="mt-4 text-lg font-semibold text-[color:var(--ink)]">风格卡片</h3>
-            <p class="mt-2 text-sm leading-7 text-[color:var(--copy)]">用生活方式语境解释适合的人群、场景和打理难度，而不是冷冰冰标签。</p>
+            <h3 class="mt-4 text-lg font-semibold text-[color:var(--ink)]">预约梳理</h3>
+            <p class="mt-2 text-sm leading-7 text-[color:var(--copy)]">把服务、时间、上门方式和联系人信息一步步整理清楚，不用你一次讲全。</p>
           </article>
           <article class="rounded-[26px] bg-[linear-gradient(180deg,#fdf5ef_0%,#ffffff_100%)] p-5">
             <el-icon class="text-[color:var(--brand-deep)]"><Calendar /></el-icon>
-            <h3 class="mt-4 text-lg font-semibold text-[color:var(--ink)]">一键跳转预约</h3>
-            <p class="mt-2 text-sm leading-7 text-[color:var(--copy)]">结果页最终回到服务预约，确保差异化能力也服务于转化。</p>
+            <h3 class="mt-4 text-lg font-semibold text-[color:var(--ink)]">继续推进预约</h3>
+            <p class="mt-2 text-sm leading-7 text-[color:var(--copy)]">查完服务、聊完时间后，继续让 AI 帮你把预约草稿补齐。</p>
           </article>
         </div>
       </article>

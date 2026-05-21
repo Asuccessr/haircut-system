@@ -29,6 +29,7 @@
         <module>hs-trade</module>
         <module>hs-review</module>
         <module>hs-coupon</module>
+        <module>hs-ai</module>
 
     </modules>
 

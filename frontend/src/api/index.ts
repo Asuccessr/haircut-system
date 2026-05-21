@@ -86,6 +86,7 @@ import {
   unpublishMerchantService as unpublishMerchantServiceLive,
   updateMerchantService as updateMerchantServiceLive,
 } from './merchant-catalog'
+import { getAiMemoryProfile, mapAiServiceContext, streamAiChat } from './ai'
 import { getOssPresign, uploadImageToOss, validateImageFile } from './oss'
 import {
   createReview,
@@ -294,6 +295,7 @@ export const savePlatformSettings = (_payload: PlatformSettings) =>
   pending<PlatformSettings>('admin.settings.save', '平台配置保存接口尚未接入后端。')
 export const getAiEntryContent = () =>
   pending<{ title: string; steps: string[]; privacyNote: string }>('ai.entry', 'AI 展示内容接口尚未接入后端。')
+export { getAiMemoryProfile, streamAiChat, mapAiServiceContext }
 
 export { registerUser, loginUser, adminRegister, adminLogin }
 export { registerMerchant, getMerchantInfo }

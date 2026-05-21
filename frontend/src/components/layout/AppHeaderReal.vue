@@ -15,7 +15,7 @@ const mobileNavOpen = ref(false)
 const publicLinks = [
   { label: '首页', to: '/' },
   { label: '服务', to: '/services' },
-  { label: 'AI 推荐', to: '/ai-style' },
+  { label: 'AI 助手', to: '/ai-style' },
   { label: '个人中心', to: '/profile', requiresAuth: true },
   { label: '商家入驻', to: '/merchant-join', requiresAuth: true },
 ]

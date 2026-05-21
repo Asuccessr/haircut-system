@@ -1,0 +1,12 @@
+spring:
+  ai:
+    # ??? DashScope??????
+    dashscope:
+      api-key: sk-bb62bb87f4dc467eb775a4bd2e8f7378
+      base-url: https://dashscope.aliyuncs.com/compatible-mode
+      chat:
+        enabled: true
+        options:
+          model: qwen-turbo
+          temperature: 0.7
+          max-tokens: 2048

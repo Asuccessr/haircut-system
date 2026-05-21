@@ -4,14 +4,14 @@
       <div class="space-y-3">
         <p class="text-sm font-semibold tracking-[0.22em] text-[color:var(--brand-deep)]">HAIRCUTVIEW</p>
         <p class="max-w-md text-sm leading-7 text-[color:var(--copy)]">
-          轻奢风理发服务预约平台，把发现服务、确认风格、预约时间和咨询商家压缩成一条顺滑链路。
+          轻奢风理发服务预约平台，把发现服务、确认诉求、预约时间和 AI 助手压缩成一条顺滑链路。
         </p>
       </div>
       <div>
         <p class="mb-3 text-sm font-semibold text-[color:var(--ink)]">热门入口</p>
         <div class="space-y-2 text-sm text-[color:var(--copy)]">
           <p>精选剪发</p>
-          <p>AI 发型灵感</p>
+          <p>AI 助手</p>
           <p>上门服务</p>
         </div>
       </div>

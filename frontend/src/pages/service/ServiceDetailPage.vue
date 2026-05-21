@@ -136,10 +136,10 @@ function goCheckout() {
 function goChat() {
   if (!detail.value) return
   router.push({
-    path: '/chat',
+    path: '/ai-style',
     query: {
-      merchantId: detail.value.merchantId,
       serviceId: detail.value.id,
+      entry: 'service-detail',
     },
   })
 }
@@ -403,10 +403,10 @@ async function waitForCouponClaim(requestId: string) {
 
             <div class="mt-6 grid gap-3">
               <RouterLink class="secondary-button justify-center" to="/ai-style">
-                不确定适合什么发型？先做 AI 测脸型
+                让 AI 帮我判断这项服务是否合适
               </RouterLink>
               <button class="primary-button justify-center" type="button" @click="goChat">
-                咨询商家
+                问 AI 助手
               </button>
             </div>
           </article>

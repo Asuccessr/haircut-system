@@ -2,6 +2,7 @@ export type DeliveryMode = 'in_store' | 'home'
 export type SortOption = 'popular' | 'price_asc' | 'price_desc' | 'rating'
 export type PaymentMethod = 'mock' | 'wechat' | 'alipay' | 'card'
 export type MessageRole = 'user' | 'merchant'
+export type AiChatRole = 'user' | 'assistant'
 
 export interface ServiceCategory {
   id: string
@@ -581,6 +582,53 @@ export interface ChatMessage {
   role: MessageRole
   content: string
   createdAt: string
+}
+
+export interface AiChatMessage {
+  id: string
+  role: AiChatRole
+  content: string
+  createdAt: string
+  streaming?: boolean
+}
+
+export interface AiAppointmentDraftView {
+  serviceId?: string
+  appointmentDate: string
+  startTime: string
+  isHomeService: boolean
+  addressId?: string
+  addressSnapshot: string
+  contactName: string
+  contactPhone: string
+  userRemark: string
+  ready: boolean
+  missingFields: string[]
+  updatedAt: string
+}
+
+export interface AiMemoryProfile {
+  sessionId?: string
+  memorySummary: string
+  monthlyQuota: number
+  usedQuota: number
+  remainingQuota: number
+  shortTermMessageCount: number
+  draft: AiAppointmentDraftView | null
+  lastSummarizedAt: string
+}
+
+export interface AiServiceContext {
+  serviceId: string
+  merchantId: string
+  merchantName: string
+  name: string
+  price: number
+  durationMinutes: number
+  supportsHomeService: boolean
+  shortDescription: string
+  tags: string[]
+  coverUrl?: string
 }
 
 export interface AIRecord {

@@ -55,6 +55,12 @@ spring:
             - Path=/api/catalog/**,/api/merchant/catalog/**
           filters:
             - StripPrefix=1
+        - id: ai-service
+          uri: lb://hs-ai
+          predicates:
+            - Path=/api/ai/**
+          filters:
+            - StripPrefix=1
         - id: user-service
           uri: lb://hs-user
           predicates:

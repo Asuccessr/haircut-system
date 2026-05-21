@@ -1,0 +1,40 @@
+server:
+  port: 8107
+  tomcat:
+    uri-encoding: UTF-8
+
+spring:
+  profiles:
+    active: dev
+  application:
+    name: hs-ai
+  config:
+    import:
+      - optional:nacos:hs-ai.yaml?group=DEFAULT_GROUP&refreshEnabled=false
+  cloud:
+    nacos:
+      server-addr: 192.168.150.102:8848
+      username: nacos
+      password: nacos
+      discovery:
+        group: DEFAULT_GROUP
+        namespace: public
+        enabled: true
+      config:
+        group: DEFAULT_GROUP
+        namespace: public
+        file-extension: yaml
+        refresh-enabled: false
+  
+  rabbitmq:
+    host: 192.168.150.102
+    port: 5672
+    username: admin
+    password: 123456
+    virtual-host: /
+    connection-timeout: 15000
+
+logging:
+  level:
+    com.lin: debug
+    com.alibaba.nacos: WARN
